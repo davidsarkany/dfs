@@ -1,0 +1,23 @@
+# The title of a pull request becomes the message of its commit on main, see "Commit messages" in
+# CONTRIBUTING.md.
+name: Pull request title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  title:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|docs|test|ci|build|refactor|perf|style|chore|revert'
+          if ! printf '%s\n' "$TITLE" | grep -Eqx "($types)(\([a-z0-9-]+\))?!?: [^ ].*"; then
+            echo "::error::The title must follow Conventional Commits, like \"fix(uploads): keep the expiry\". Types: $types"
+            exit 1
+          fi

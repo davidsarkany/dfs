@@ -1,0 +1,21 @@
+name: Feature request or question
+description: An idea for DFS, or something that the documentation does not answer
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: The problem or the question, rather than a solution. The words of GLOSSARY.md help.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could DFS solve it?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I have searched the existing issues and the README.
+          required: true

@@ -1,0 +1,188 @@
+# All tests. They run for every pull request, on main, and before every release, see release.yml.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The files in a job's container belong to somebody else, which Git refuses. Nothing needs the
+  # version that Go would read from it.
+  GOFLAGS: -buildvcs=false
+
+jobs:
+  # What needs no test to run. It also builds the program for the browser tests.
+  code:
+    runs-on: ubuntu-24.04
+    container: golang:1.27.5-bookworm
+    timeout-minutes: 10
+    env:
+      GOMODCACHE: ${{ github.workspace }}/.cache/mod
+      GOCACHE: ${{ github.workspace }}/.cache/build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: code-${{ hashFiles('go.sum') }}
+      - name: Check the format
+        run: |
+          unformatted=$(gofmt -l cmd internal acceptance scripts)
+          echo "$unformatted"
+          test -z "$unformatted"
+      - run: go mod tidy -diff
+      - run: sh scripts/check-versions.sh
+      - run: go vet ./...
+      - name: Check the licences of the dependencies
+        run: |
+          sh scripts/third-party-notices.sh > /tmp/notices
+          diff THIRD_PARTY_NOTICES /tmp/notices
+      - run: CGO_ENABLED=0 go build -o dfs ./cmd/dfs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: program
+          path: dfs
+          retention-days: 1
+          overwrite: true
+
+  vulnerabilities:
+    uses: ./.github/workflows/vulnerabilities.yml
+
+  # All Go tests with the race detector, in two jobs at the same time and in two processes in each.
+  # If you change the list of parts, change PARTS too.
+  test:
+    runs-on: ubuntu-24.04
+    container: golang:1.27.5-bookworm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    env:
+      PARTS: 2
+      GOMODCACHE: ${{ github.workspace }}/.cache/mod
+      GOCACHE: ${{ github.workspace }}/.cache/build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: race-${{ matrix.part }}-${{ hashFiles('go.sum') }}
+      - run: go run ./scripts/testpart -part "${{ matrix.part }}" -of "$PARTS" -record go-tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-tests-${{ matrix.part }}
+          path: go-tests/
+          retention-days: 1
+          overwrite: true
+
+  # Compares what has run on all machines with the list of all tests: each must be there exactly once.
+  all-tests:
+    runs-on: ubuntu-24.04
+    needs: [test]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: go-tests-*
+          path: go-tests
+          merge-multiple: true
+      - run: |
+          export LC_ALL=C
+          sort -u go-tests/*.all > all
+          sort go-tests/*.ran > ran
+          test -s all
+          diff all ran
+          echo "All $(wc -l < all) Go tests have run, each of them once."
+
+  # See "Browser tests" in CONTRIBUTING.md. There are no retries: a test that fails now and then has
+  # to be corrected.
+  browser:
+    runs-on: ubuntu-24.04
+    # The same version as in browser/package.json and browser/Dockerfile.
+    container: mcr.microsoft.com/playwright:v1.66.1-noble
+    needs: [code]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      HOME: /root # Firefox refuses a home directory of somebody else
+      DFS_PROGRAM: /usr/local/bin/dfs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: program
+          path: program
+      - run: install -m 755 program/dfs "$DFS_PROGRAM"
+      - run: npm ci --no-audit --no-fund
+        working-directory: browser
+      - run: npx playwright test --project="${{ matrix.browser }}"
+        working-directory: browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: browser-${{ matrix.browser }}
+          path: browser/test-results/
+          retention-days: 7
+          overwrite: true
+
+  # Tests the scripts of the release against an empty registry.
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          docker network create dfs-test
+          docker run -d --name dfs-test-registry --network dfs-test -e REGISTRY_STORAGE_DELETE_ENABLED=true registry:3.1.5
+          docker run --rm --network dfs-test -v "$PWD:/src:ro" -w /src --entrypoint sh \
+            ghcr.io/regclient/regctl:v0.12.1-alpine@sha256:bf2e879cfff70af635d958c9ad7b7026453f7316545dc358a05715fe9d47c017 scripts/test-release.sh dfs-test-registry:5000
+
+  # Builds and tries the image without publishing it, so that this also works for a fork. For a tag,
+  # release.yml does that with the image that it releases, and with a bigger acceptance test.
+  image:
+    if: github.ref_type != 'tag'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, machine: ubuntu-24.04 }
+          - { arch: arm64, machine: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    env:
+      VERSION: 0.0.0-ci.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/docker
+      - run: docker build --provenance=false --build-arg "VERSION=$VERSION" --tag dfs:trial .
+      - run: sh scripts/try-image.sh dfs:trial "$VERSION" "${{ matrix.arch }}"
+      - run: sh scripts/acceptance.sh --image dfs:trial --size 200MB
+
+  # The one check that main requires.
+  passed:
+    if: always()
+    needs: [code, vulnerabilities, test, all-tests, browser, scripts, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          IS_TAG: ${{ github.ref_type == 'tag' }}
+        run: |
+          jq 'map_values(.result)' <<< "$NEEDS"
+          # Only the image may be left out, and only for a tag.
+          jq -e --argjson is_tag "$IS_TAG" 'to_entries | length > 0 and all(
+            .value.result == "success" or $is_tag and .key == "image" and .value.result == "skipped")' <<< "$NEEDS"

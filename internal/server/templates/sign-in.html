@@ -1,0 +1,9 @@
+{{define "content"}}
+<form id="sign-in" method="post" class="fields">
+<label for="username">{{.T "username"}}</label>
+<input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="password">{{.T "password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button class="main">{{.T "sign-in"}}</button>
+</form>
+{{end}}

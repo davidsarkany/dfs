@@ -1,0 +1,117 @@
+{{define "content"}}
+<p id="needs-https" class="error" hidden>{{.T "needs-https"}}</p>
+<form id="upload" class="drop" hidden>
+{{template "icon-upload"}}
+<h2>{{.T "drop-files"}}</h2>
+<div class="chooser">
+<input id="file" class="hidden" type="file" multiple aria-describedby="file-rule">
+<label for="file" class="button main">{{.T "choose-files"}}</label>
+</div>
+<small id="file-rule">{{.T "file-rule"}}</small>
+<details id="choice"
+data-expiry-days="{{.T "choice-expiry"}}"
+data-no-expiry="{{.T "choice-no-expiry"}}"
+data-max-downloads="{{.T "at-most-downloads"}}"
+data-no-max-downloads="{{.T "choice-no-max-downloads"}}"
+data-password="{{.T "choice-password"}}"
+data-no-password="{{.T "choice-no-password"}}"
+data-bad="{{.T "choice-bad"}}">
+<summary>{{.T "choice"}} <strong id="chosen"></strong> <span class="change">{{.T "change"}}</span></summary>
+<div class="columns">
+<div class="fields">
+<label for="expiry-days">{{.T "expiry-days"}}</label>
+<input id="expiry-days" type="number" min="1" step="1" autocomplete="off" aria-describedby="expiry-needed-rule limits-rule" data-error="" data-problem="{{.T "bad-expiry-days"}}">
+<small id="expiry-needed-rule" hidden>{{.T "expiry-needed-rule"}}</small>
+</div>
+<div class="fields">
+<label for="max-downloads">{{.T "max-downloads"}}</label>
+<input id="max-downloads" type="number" min="1" step="1" autocomplete="off" aria-describedby="limits-rule" data-error="{{.T "bad-max-downloads"}}">
+</div>
+<div class="fields">
+{{template "new-password" (.DownloadPasswordField "download-password")}}
+<small>{{.T "download-password-upload-rule"}}</small>
+</div>
+</div>
+<small id="limits-rule"><span class="if-expiry-optional">{{.T "limits-optional"}} </span>{{.T "limits-rule"}}</small>
+</details>
+<div role="status"><p id="waiting" hidden>{{.T "files-wait"}} <bdi class="name"></bdi></p></div>
+<p id="start-waiting" hidden><button type="button" class="main">{{.T "start-waiting"}}</button></p>
+<p id="without-password" hidden><button type="button" class="main">{{.T "without-password"}}</button></p>
+<p id="bad-limits" class="error" role="alert" data-password-missing="{{.T "password-missing"}}" hidden></p>
+</form>
+<p id="upload-twice" class="error" role="alert" hidden>{{.T "upload-twice"}} <bdi class="name"></bdi></p>
+<p id="upload-folders" class="error" role="alert" hidden>{{.T "upload-folders"}} <bdi class="name"></bdi></p>
+<p id="signed-out" class="error" role="alert" hidden>{{.T "signed-out"}} <a href="/-/sign-in" target="_blank" rel="noopener">{{.T "sign-in-elsewhere"}}</a></p>
+<section id="sending" aria-labelledby="sending-title" hidden>
+<h2 id="sending-title" class="hidden">{{.T "uploads"}}</h2>
+<ul id="uploads"
+data-confirm-sign-out="{{.T "confirm-sign-out"}}"
+data-stopped="{{.T "upload-stopped"}}"
+data-same-file-waits="{{.T "same-file-waits"}}"
+data-waiting="{{.T "upload-waiting"}}"
+data-running="{{.T "uploading"}}"
+data-done="{{.T "upload-done"}}"
+data-gone="{{.T "file-gone"}}"
+data-expires="{{.T "expires"}}"
+data-has-password="{{.T "has-download-password"}}"
+data-seconds="{{.T "upload-seconds"}}"
+data-offline="{{.T "upload-offline"}}"
+data-retrying="{{.T "upload-retrying"}}"
+data-failed="{{.T "upload-failed"}}"
+data-unreadable="{{.T "upload-unreadable"}}"></ul>
+</section>
+<template id="upload-entry">
+<li class="own">
+<p class="what"><bdi class="name"></bdi> <span class="muted"><span class="size"></span> <output aria-live="off"></output></span></p>
+<progress max="1" value="0" aria-label="{{.T "upload-progress"}}"></progress>
+<p class="state" role="status" tabindex="-1"></p>
+<p class="address"><a hidden></a></p>
+<p class="limits muted" hidden></p>
+<p class="removal muted" hidden>{{.T "removed-at"}} <time></time></p>
+<p class="actions">
+<button type="button" class="copy-link" data-copy="" hidden>{{template "icon-copy"}}<span class="copy-text">{{.T "copy-link"}}</span></button>
+<button type="button" class="retry" hidden>{{.T "upload-retry-now"}}</button>
+<button type="button" class="continue" hidden>{{.T "upload-continue"}}</button>
+<button type="button" class="link discard" hidden>{{.T "discard"}} <span class="hidden"><bdi></bdi></span></button>
+</p>
+</li>
+</template>
+<p><button id="copy-all" type="button" data-copy="" hidden>{{template "icon-copy"}}<span class="copy-text">{{.T "copy-all-links"}}</span></button></p>
+<p id="discard-notice" role="status" tabindex="-1"
+data-question="{{.T "confirm-discard"}}"
+data-discarding="{{.T "discarding"}}"
+data-discarded="{{.T "discarded"}}"
+data-finished="{{.T "discard-finished"}}"
+data-failed="{{.T "discard-failed"}}"></p>
+<template id="unfinished-entry">
+<li class="unfinished">
+<p class="what"><bdi class="name"></bdi> <span class="arrived muted">{{.T "arrived"}}</span></p>
+<progress max="1" value="0" aria-label="{{.T "upload-progress"}}"></progress>
+<p>{{.T "choose-again"}}</p>
+<p class="limits muted"></p>
+<p class="if-protected muted">{{.T "has-download-password"}}</p>
+<p class="muted">{{.T "removed-at"}} <time></time></p>
+<p class="actions"><button type="button" class="link discard">{{.T "discard"}} <span class="hidden"><bdi></bdi></span></button></p>
+</li>
+</template>
+<div class="files-head">
+<div>
+<h2 id="files-title" tabindex="-1">{{.T "files"}}</h2>
+<p class="space muted">{{.T "space"}}</p>
+</div>
+<div id="allowance" class="muted">
+<span class="meter storage-share if-storage-limited" aria-hidden="true"><i></i></span>
+<ul>
+<li class="if-storage-limited storage">{{.T "allowance-storage"}}</li>
+<li class="if-storage-unlimited no-storage">{{.T "allowance-no-storage"}}</li>
+<li class="if-size-limited max-file-size">{{.T "allowance-file-size"}}</li>
+<li class="if-expiry-limited max-expiry-days">{{.T "allowance-expiry"}}</li>
+</ul>
+</div>
+</div>
+{{template "file-list" .}}
+<template id="notices">
+<p data-notice="password-changed">{{.T "password-changed"}}</p>
+{{template "file-notices" .}}
+</template>
+{{end}}

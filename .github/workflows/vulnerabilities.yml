@@ -1,0 +1,23 @@
+# Fails if the program calls code with a known vulnerability. Also once a week, because new ones
+# become known without a change here.
+name: Vulnerabilities
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-24.04
+    container: golang:1.27.5-bookworm
+    timeout-minutes: 10
+    env:
+      GOFLAGS: -buildvcs=false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

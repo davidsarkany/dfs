@@ -1,0 +1,18 @@
+{{define "content"}}
+<p>{{.T "user"}}: <a class="to-user"></a></p>
+<p class="if-admin">{{.T "user-limits-of-admin"}}</p>
+<p>{{.T "user-limits-rule"}}</p>
+<form id="change" method="post" class="fields">
+<label for="max-storage">{{.T "max-storage"}}</label>
+<input id="max-storage" name="max_storage" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="max-storage-rule">
+<small id="max-storage-rule">{{.T "max-storage-rule"}}</small>
+<label for="max-file-size">{{.T "max-file-size"}}</label>
+<input id="max-file-size" name="max_file_size" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="max-file-size-rule">
+<small id="max-file-size-rule">{{.T "max-file-size-rule"}}</small>
+<label for="max-expiry-days">{{.T "max-expiry-days"}}</label>
+<input id="max-expiry-days" name="max_expiry_days" inputmode="numeric" autocomplete="off" aria-describedby="max-expiry-days-rule">
+<small id="max-expiry-days-rule">{{.T "max-expiry-days-rule"}}</small>
+<button class="main">{{.T "change-user-limits"}}</button>
+</form>
+{{template "not-oneself" .}}
+{{end}}

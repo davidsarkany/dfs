@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.T .Title}} – DFS</title>
+<link rel="stylesheet" href="/-/static/{{.StaticVersion}}/style.css">
+{{- if .Page}}
+{{- range .Scripts}}
+<link rel="modulepreload" href="/-/static/{{$.StaticVersion}}/{{.}}">
+{{- end}}
+<script type="module" src="/-/static/{{.StaticVersion}}/app.js"></script>
+{{- end}}
+</head>
+<body{{with .Page}} data-page="{{.}}"{{end}}>
+<header>
+<a class="brand" href="/-/">DFS</a>
+{{- if and .Page (ne .Page "sign-in")}}
+<nav id="nav" hidden>
+<a id="to-users" href="/-/users"{{if eq .Page "users"}} aria-current="page"{{end}} hidden>{{.T "users"}}</a>
+<a href="/-/keys"{{if eq .Page "keys"}} aria-current="page"{{end}}>{{.T "api-keys"}}</a>
+<a href="/-/password"{{if eq .Page "password"}} aria-current="page"{{end}}>{{.T "change-password"}}</a>
+<form id="sign-out" method="post"><button class="link">{{.T "sign-out"}}</button></form>
+<span class="muted">{{.T "signed-in-as"}} <strong id="signed-in-as"></strong></span>
+</nav>
+{{- end}}
+</header>
+<main{{if or (not .Page) (eq .Page "sign-in")}} class="card"{{end}}>
+{{- if .Page}}
+<h1{{if eq .Page "home"}} class="hidden"{{end}}>{{.T .Title}}</h1>
+<noscript><p class="error">{{.T "needs-javascript"}}</p></noscript>
+<div id="warning" role="status"></div>
+<div id="notice" role="status" tabindex="-1"></div>
+<div id="alert" role="alert" tabindex="-1"></div>
+<p id="loading">{{.T "loading"}}</p>
+<div id="content" hidden>
+{{- template "content" .}}
+</div>
+<template id="failure">
+<h1>{{.T "error"}}</h1>
+<p>{{.T "error-why"}}</p>
+<p><button type="button" class="main">{{.T "try-again"}}</button></p>
+</template>
+<template id="missing"><h1>{{.T "not-available"}}</h1><p></p></template>
+<template id="signing-out"><p role="status" tabindex="-1">{{.T "signing-out"}}</p></template>
+<template id="sign-out-failed">
+<h1>{{.T "sign-out-failed"}}</h1>
+<p class="error"><strong>{{.T "maybe-signed-in"}}</strong> <span class="why"></span></p>
+<p><button type="button" class="main">{{.T "try-again"}}</button></p>
+<p><a href="/-/">{{.T "to-start-page"}}</a></p>
+</template>
+<template id="unreachable">{{.T "unreachable"}}</template>
+{{- else}}
+{{- template "content" .}}
+{{- end}}
+</main>
+</body>
+</html>

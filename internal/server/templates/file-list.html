@@ -1,0 +1,49 @@
+{{define "file-list"}}
+<div id="files" data-left="{{.T "time-left"}}" data-moment="{{.T "moment-left"}}">
+<table class="list files" hidden>
+<thead>
+<tr>
+<th scope="col">{{.T "name"}}</th>
+<th scope="col" class="label">{{.T "sort-by"}}:</th>
+<th scope="col" data-column="size"><a>{{.T "size"}}</a></th>
+<th scope="col" data-column="date"><a>{{.T "uploaded-at"}}</a></th>
+<th scope="col">{{.T "expiry"}}</th>
+<th scope="col">{{.T "downloads"}}</th>
+<th scope="col"><span class="hidden">{{.T "actions"}}</span></th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+<p class="no-files empty" hidden>{{.T (or (and (eq .Page "home") "no-files") "no-files-of-user")}}</p>
+</div>
+<template id="file-row">
+<tr>
+<td class="title"><a class="to-page"><bdi class="name"></bdi></a>
+<strong class="tag bad if-missing">{{.T "content-missing"}}</strong>
+<span class="tag if-protected">{{template "icon-lock"}}{{.T "protected"}}</span></td>
+<td class="number"><span class="label">{{.T "size"}}</span><span class="size"></span></td>
+<td><span class="label">{{.T "uploaded-at"}}</span><time class="uploaded-at"></time></td>
+<td class="expiry"><span class="label">{{.T "expiry"}}</span>
+<span class="if-expired"><strong class="tag bad">{{.T "expired"}}</strong>
+<small><time class="expired-at"></time></small>
+<small>{{.T "removed-after"}}: <time class="remove-at"></time></small></span>
+<span class="if-expires"><span class="left"></span>
+<span class="meter time" aria-hidden="true"><i></i></span>
+<small><time class="expires-at"></time></small></span>
+<span class="if-endless">{{.T "never-expires"}}</span></td>
+<td class="downloads"><span class="label">{{.T "downloads"}}</span>
+<span class="if-limited">{{.T "used-of"}}</span><span class="if-unlimited"></span>
+<span class="meter count if-limited-now" aria-hidden="true"><i></i></span></td>
+<td><div class="buttons">
+<button type="button" class="copy-link" data-copy="" aria-label="{{.T "copy-link"}}">{{template "icon-copy"}}<span class="copy-text">{{.T "link"}}</span></button>
+<button type="button" class="to-settings" aria-haspopup="dialog">{{template "icon-settings"}}{{.T "settings"}}<span class="hidden"> <bdi></bdi></span></button>
+</div></td>
+</tr>
+</template>
+{{template "panel" .}}
+{{end}}
+
+{{define "file-notices"}}
+<p data-notice="settings-saved">{{.T "settings-saved"}}</p>
+<p data-notice="file-deleted">{{.T "file-deleted"}}</p>
+{{end}}

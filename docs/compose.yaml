@@ -1,0 +1,58 @@
+# DFS with Docker Compose, for example as /opt/dfs/compose.yaml. Change the version and
+# DFS_BASE_URL. The README says how to install, upgrade and go back.
+name: dfs
+
+services:
+  dfs:
+    # An exact version, not "latest": a newer one can upgrade the database, and that should only
+    # happen when you want it.
+    image: ghcr.io/davidsarkany/dfs:1.0.0
+    restart: unless-stopped
+    ports:
+      # Only this machine can reach it. The proxy in front of it terminates TLS.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - data:/data
+    # It can write only to /data and has no extra rights.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # The README explains all settings, under "Settings". What is a comment here has its default.
+      DFS_BASE_URL: https://files.example.com
+      # DFS_TRUSTED_PROXIES: ""
+
+      # These two are inside of the container. If you change them, "ports" and "volumes" have to fit.
+      # DFS_LISTEN: ":8080"
+      # DFS_DATA_DIR: "/data"
+
+      # Uploads
+      # DFS_MAX_FILE_SIZE: "10GB"
+      # DFS_MIN_FREE_SPACE: "5GB"
+      # DFS_CHUNK_SIZE: "16MB"
+      # DFS_UPLOAD_TTL: "24h"
+
+      # Files and their links
+      # DFS_ID_LENGTH: "8"
+      # DFS_DEFAULT_EXPIRY_DAYS: ""
+      # DFS_DEFAULT_MAX_DOWNLOADS: ""
+      # DFS_EXPIRED_FILE_TTL: "168h"
+      # DFS_DOWNLOAD_PASSWORD_MIN_LENGTH: "8"
+
+      # User Limits of new accounts
+      # DFS_USER_MAX_STORAGE: ""
+      # DFS_USER_MAX_FILE_SIZE: ""
+      # DFS_USER_MAX_EXPIRY_DAYS: ""
+
+      # Protection against guessing
+      # DFS_LINK_MAX_MISSES: "100"
+      # DFS_LINK_WAIT: "10m"
+      # DFS_MAX_SIGN_INS: "50"
+
+      # IP addresses in the log
+      # DFS_LOG_RECIPIENT_IP: "false"
+      # DFS_LOG_SIGN_IN_IP: "false"
+
+volumes:
+  data:
+    name: dfs-data

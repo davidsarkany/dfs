@@ -1,0 +1,1177 @@
+:root {
+  color-scheme: light dark;
+  --text: #111111;
+  --muted: #595959;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --sunken: #f2f2f2;
+  --line: #d4d4d4;
+  --border: #707070; /* of what can be used, so it must be easy to see */
+  --accent: #0f6b66;
+  --accent-strong: #0a504c;
+  --on-accent: #ffffff;
+  --copper: #99502d;
+  --soft: #f2f2f2;
+  --good: #dcf1e2;
+  --bad: #a1261e;
+  --bad-soft: #fbe6e3;
+
+  /* Type. Arial has only these two weights. */
+  --font: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --size-small: 0.875rem;
+  --size-body: 1rem;
+  --size-headline-sm: 1.25rem;
+  --size-headline-md: 1.5rem;
+  --size-headline-lg: 2rem;
+  --size-display: 3rem;
+  --weight-normal: 400;
+  --weight-strong: 700;
+  --leading: 1.5;
+  --leading-headline: 1.15;
+  --tracking-headline: -0.02em;
+
+  /* Space. */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 0.75rem;
+  --space-lg: 1rem;
+  --space-xl: 1.5rem;
+  --space-xxl: 2rem;
+  --space-section: 3.5rem;
+  --check-offset: 0.125rem; /* puts a check box in line with the text beside it */
+  --icon-inset: 0.375rem; /* the room that the large icon has around it */
+  --ticket-gap: 0.375rem;
+  --card-top: clamp(var(--space-lg), 10vh, 7rem);
+
+  /* Shape. A rule begins something, an edge only divides it. */
+  --radius: 0;
+  --edge: 1px;
+  --rule: 2px;
+
+  /* Sizes. */
+  --page-width: 68.5rem;
+  --panel-width: 28rem;
+  --card-width: 27rem;
+  --form-width: 30rem;
+  --control: 2.75rem;
+  --control-small: 2.25rem;
+  --control-large: 3rem;
+  --check: 1.25rem;
+  --bar: 0.5rem;
+  --bar-small: 0.25rem;
+
+  /* States and motion. */
+  --focus: 3px;
+  --focus-gap: 2px;
+  --dragging: 4px;
+  --disabled: 0.55;
+  --time-panel: 0.15s;
+  --ease-panel: ease-out;
+  --time-bar: 0.3s;
+}
+
+/* In browsers before 2024, a backdrop does not inherit from the page. */
+::backdrop {
+  --backdrop: rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #f2f2f2;
+    --muted: #a8a8a8;
+    --page: #111111;
+    --surface: #1a1a1a;
+    --sunken: #0a0a0a;
+    --line: #3a3a3a;
+    --border: #8c8c8c;
+    --accent: #6fcbc2;
+    --accent-strong: #9be0d9;
+    --on-accent: #111111;
+    --copper: #eca577;
+    --soft: #262626;
+    --good: #1b3a26;
+    --bad: #ffa097;
+    --bad-soft: #43201d;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0 auto;
+  padding: 0 var(--space-xl) var(--space-section);
+  max-width: var(--page-width);
+  color: var(--text);
+  background: var(--page);
+  font: var(--weight-normal) var(--size-body)/var(--leading) var(--font);
+  overflow-wrap: anywhere;
+}
+
+header,
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-xl);
+}
+
+header {
+  justify-content: space-between;
+  margin-bottom: var(--space-xl);
+  padding: var(--space-lg) 0;
+}
+
+/* Not for Recipients and not for signing in: only the name stands there. */
+header:has(nav) {
+  border-bottom: var(--rule) solid var(--text);
+}
+
+h1,
+h2,
+.brand {
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+h1,
+h2 {
+  margin: 0 0 var(--space-lg);
+}
+
+h1 {
+  font-size: var(--size-headline-lg);
+}
+
+h2,
+.brand {
+  font-size: var(--size-headline-sm);
+}
+
+#content > h2,
+#content > div > h2 {
+  margin-top: var(--space-section);
+}
+
+p {
+  margin: 0 0 var(--space-lg);
+}
+
+small,
+.muted {
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+a,
+button.link {
+  color: var(--accent);
+}
+
+a {
+  text-underline-offset: 0.15em;
+}
+
+.brand {
+  color: var(--text);
+  text-decoration: none;
+}
+
+nav a,
+nav button.link {
+  padding: var(--space-xs) 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+nav a:hover,
+nav button.link:hover,
+nav [aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule);
+  text-underline-offset: 0.3em;
+}
+
+.icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.75;
+  stroke-linejoin: miter;
+}
+
+.notice,
+.error {
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius);
+}
+
+.notice {
+  background: var(--good);
+}
+
+.error {
+  background: var(--bad-soft);
+}
+
+/* What has been done to a File, wherever in the list the User is. */
+#notice.floating {
+  position: fixed;
+  z-index: 1;
+  inset: auto var(--space-lg) var(--space-lg);
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-lg));
+  margin: auto;
+}
+
+#notice.floating .notice {
+  margin: 0;
+  outline: var(--rule) solid var(--text);
+}
+
+/* Buttons and fields. At least 1rem text in fields: phones zoom in on smaller ones. */
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+input {
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--edge) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+input[type="radio"],
+input[type="checkbox"] {
+  flex: none;
+  width: var(--check);
+  min-height: 0;
+  height: var(--check);
+  margin: var(--check-offset) 0 0;
+  accent-color: var(--accent);
+}
+
+[aria-invalid="true"] {
+  border-color: var(--bad);
+  outline: var(--rule) solid var(--bad);
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: var(--control);
+  padding: var(--space-xs) var(--space-lg);
+  border: var(--edge) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--soft);
+}
+
+.main:is(button, .button) {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+
+.main:is(button, .button):hover {
+  background: var(--accent-strong);
+}
+
+button.bad {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+button.bad:hover {
+  background: var(--bad-soft);
+}
+
+button.link {
+  min-height: 0;
+  padding: var(--space-xs) 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+input:disabled,
+button:disabled {
+  opacity: var(--disabled);
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible,
+.chooser input:focus-visible + label {
+  outline: var(--focus) solid var(--accent);
+  outline-offset: var(--focus-gap);
+}
+
+[tabindex="-1"]:focus-visible {
+  outline-width: var(--rule);
+}
+
+label {
+  font-weight: var(--weight-strong);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.fields label:not(:first-child),
+.fields > button {
+  margin-top: var(--space-md);
+}
+
+.fields p {
+  margin: 0;
+}
+
+form.fields {
+  max-width: var(--form-width);
+}
+
+.box {
+  margin-bottom: var(--space-xl);
+  padding-top: var(--space-lg);
+  border-top: var(--edge) solid var(--line);
+}
+
+form.fields > button {
+  justify-self: start;
+}
+
+.fields label:has(input),
+.choice {
+  display: flex;
+  gap: var(--space-sm);
+  font-weight: var(--weight-normal);
+}
+
+.actions,
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-lg);
+}
+
+.buttons {
+  gap: var(--space-sm);
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: var(--space-sm);
+  font-size: var(--size-headline-sm);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-headline);
+  letter-spacing: var(--tracking-headline);
+}
+
+/* Filenames can contain anything, also several spaces in a row. For a name, or a sentence with one. */
+.name {
+  white-space: pre-wrap;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Bars. Those with the class "meter" are only for the eye: a text says the same. */
+progress,
+.meter {
+  display: block;
+  width: 100%;
+  height: var(--bar);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--line);
+  overflow: hidden;
+}
+
+progress {
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.meter.low i {
+  background: var(--bad);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  font-size: var(--size-small);
+  font-weight: var(--weight-normal);
+}
+
+.tag .icon {
+  width: 1em;
+  height: 1em;
+}
+
+.tag.bad {
+  color: var(--bad);
+  background: var(--bad-soft);
+  font-weight: var(--weight-strong);
+}
+
+/* The page with only one thing on it: for Recipients, for signing in, and messages. */
+main.card {
+  width: min(var(--card-width), 100%);
+  margin: var(--card-top) auto 0;
+}
+
+/* Equal space above and below the card, unless the header needs more. */
+body[data-page="sign-in"],
+body:has(> main.card > .ticket) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto 1fr;
+  min-height: 100dvh;
+  padding-bottom: 0;
+}
+
+body[data-page="sign-in"] > header,
+body:has(> main.card > .ticket) > header {
+  align-self: start;
+}
+
+body[data-page="sign-in"] > main.card,
+main.card:has(> .ticket) {
+  margin-block: 0;
+}
+
+.card h1 {
+  font-size: var(--size-headline-md);
+}
+
+/* A script brings the User there, so that screen readers read it. Nothing can be done with it. */
+h1:focus,
+h2:focus {
+  outline: none;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.card .fields > button {
+  justify-self: stretch;
+  min-height: var(--control-large);
+}
+
+.ticket {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-xl);
+  background: var(--soft);
+  border-bottom: var(--edge) dashed var(--border);
+}
+
+.ticket h1 {
+  margin-bottom: var(--ticket-gap);
+}
+
+.ticket .muted {
+  margin: 0;
+  font-size: var(--size-body);
+}
+
+.ticket + .fields > label {
+  margin-top: var(--space-lg);
+}
+
+.ticket ~ .fields > button {
+  justify-content: space-between;
+}
+
+.ticket + .fields > button:first-child {
+  margin-top: 0;
+}
+
+/* A sheet of paper with a corner cut off. It gets wider for a kind like "WWWWW". */
+.kind {
+  display: grid;
+  place-items: end start;
+  width: max-content;
+  min-width: 3.75rem;
+  height: 4.75rem;
+  padding: 0 var(--space-sm) var(--space-xs);
+  color: var(--page);
+  background: var(--copper);
+  clip-path: polygon(0 0, calc(100% - var(--space-lg)) 0, 100% var(--space-lg), 100% 100%, 0 100%);
+  font-size: var(--size-small);
+  font-weight: var(--weight-strong);
+  overflow-wrap: normal;
+}
+
+/* The start page: the field for new files. */
+.drop {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+  padding: var(--space-xl) var(--space-xl) var(--space-md);
+  border: var(--rule) dashed var(--accent);
+  border-radius: var(--radius);
+  background: var(--soft);
+}
+
+.drop.dragging {
+  outline: var(--dragging) solid var(--accent);
+  outline-offset: var(--focus-gap);
+}
+
+.drop > .icon {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-inline-start: calc(-1 * var(--icon-inset));
+  color: var(--accent);
+}
+
+.drop h2 {
+  margin: 0;
+  font-size: var(--size-display);
+}
+
+.drop p {
+  margin: 0;
+}
+
+.drop .chooser .button {
+  min-height: var(--control-large);
+  padding-inline: var(--space-xl);
+}
+
+#choice {
+  width: 100%;
+  margin-top: var(--space-sm);
+  padding-top: var(--space-lg);
+  border-top: var(--edge) solid var(--border);
+}
+
+#choice summary {
+  cursor: pointer;
+}
+
+#choice summary strong {
+  font-weight: var(--weight-strong);
+}
+
+#choice .change {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-lg) var(--space-xl);
+  padding: var(--space-lg) 0;
+}
+
+/* The Uploads. */
+#uploads {
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+  border-top: var(--rule) solid var(--text);
+  border-bottom: var(--edge) solid var(--line);
+  list-style: none;
+}
+
+#uploads li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-xs) var(--space-xl);
+  padding: var(--space-lg) 0;
+}
+
+#uploads li > * {
+  grid-column: 1 / -1;
+}
+
+#uploads li:not([hidden]) ~ li {
+  border-top: var(--edge) solid var(--line);
+}
+
+#uploads p {
+  margin: 0;
+}
+
+#uploads .address:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+#uploads .what {
+  grid-column: 1;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-lg);
+}
+
+#uploads .what .name {
+  font-weight: var(--weight-strong);
+}
+
+#uploads .error {
+  padding: var(--space-sm) var(--space-md);
+}
+
+#uploads .actions {
+  grid-area: 1 / 2;
+  justify-content: end;
+}
+
+#uploads .actions button:not(.link) {
+  min-height: var(--control-small);
+  padding-inline: var(--space-md);
+}
+
+#uploads .actions:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+#uploads output:not(:empty)::before {
+  content: "· ";
+}
+
+#discard-notice:empty {
+  margin: 0;
+}
+
+/* Lists of Files, Users and API Keys: tables, and blocks on small screens. */
+.files-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-xxl);
+  margin: var(--space-section) 0 var(--space-lg);
+}
+
+.files-head h2 {
+  margin-bottom: var(--space-xs);
+  font-size: var(--size-headline-md);
+}
+
+.files-head .space {
+  margin: 0;
+}
+
+#allowance {
+  width: min(var(--card-width), 100%);
+  padding-top: var(--space-sm);
+}
+
+#allowance ul {
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty,
+.list {
+  border-top: var(--rule) solid var(--text);
+  border-bottom: var(--edge) solid var(--line);
+}
+
+.empty {
+  padding: var(--space-xl) 0;
+}
+
+.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.list th,
+.list td {
+  padding: var(--space-md);
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.list :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.list :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.list th {
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-weight: var(--weight-normal);
+}
+
+.list th a {
+  color: inherit;
+}
+
+.list tbody tr {
+  border-top: var(--edge) solid var(--line);
+}
+
+.list small {
+  display: block;
+}
+
+/* A long name takes the room that it can get, but must not break the others into pieces. */
+.list th,
+.list td:not(:first-child) {
+  overflow-wrap: normal;
+}
+
+/* The first line of every cell is in line with the text of the buttons. */
+.files tbody td {
+  vertical-align: top;
+}
+
+.files tbody td:not(:last-child) {
+  padding-top: calc(var(--space-md) + (var(--control) - var(--leading) * var(--size-body)) / 2);
+}
+
+.files .title {
+  width: 100%;
+}
+
+.files td .uploaded-at {
+  display: block;
+  min-width: 7rem;
+}
+
+.list small time,
+.list th a,
+.keys time,
+.list .number,
+.tag,
+.list .left,
+.list .downloads,
+.list button {
+  white-space: nowrap;
+}
+
+/* The name of what a button is for, for screen readers. In one line, it would make the page wider. */
+.list button .hidden {
+  white-space: normal;
+}
+
+.list [aria-sort="ascending"] a::after {
+  content: " ▲";
+}
+
+.list [aria-sort="descending"] a::after {
+  content: " ▼";
+}
+
+.files .title a {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+/* There can be two, side by side or below each other. */
+.files .title .tag {
+  margin-block: var(--space-xs);
+  vertical-align: middle;
+}
+
+.files .title a:hover {
+  text-decoration: underline;
+}
+
+.files .buttons {
+  flex-wrap: nowrap;
+  justify-content: end;
+}
+
+.files .meter {
+  width: 6.5rem;
+  height: var(--bar-small);
+  margin: var(--space-xs) 0;
+}
+
+/* What the title of a column says, for the small layout, which has none. */
+.label {
+  display: none;
+}
+
+/* The panel with the settings of a File. */
+#panel {
+  width: min(var(--panel-width), 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  color: var(--text);
+  background: var(--surface);
+}
+
+#panel::backdrop {
+  background: var(--backdrop);
+}
+
+#panel form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+#panel .head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-xl) var(--space-xl) var(--space-md);
+}
+
+#panel h2 {
+  max-height: 7.5rem;
+  margin: 0;
+  font-size: var(--size-headline-md);
+  overflow: auto;
+}
+
+#panel .close {
+  padding-inline: var(--space-md);
+}
+
+#panel .body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-sm) var(--space-xl) var(--space-xl);
+  overflow: auto;
+}
+
+#panel .known,
+#panel .settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xl);
+}
+
+#panel .known {
+  margin-bottom: var(--space-xl);
+}
+
+#panel p {
+  margin: 0;
+}
+
+#panel dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-lg);
+  margin: 0;
+}
+
+#panel dt {
+  color: var(--muted);
+}
+
+#panel dd {
+  margin: 0;
+}
+
+#panel fieldset small {
+  display: block;
+}
+
+#panel .choice {
+  padding: var(--space-xs) 0;
+}
+
+/* Below the text of a choice, not below its button. */
+#panel :is(.of-days, .of-longest) {
+  margin-inline-start: calc(var(--check) + var(--space-sm));
+}
+
+#panel .of-days {
+  margin-top: var(--space-sm);
+}
+
+#panel .of-longest {
+  margin-bottom: var(--space-xs);
+}
+
+.linkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-block: var(--space-sm) var(--space-xs);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  border-radius: var(--radius);
+  background: var(--sunken);
+}
+
+.linkbox > span {
+  flex: 1;
+  min-width: 3rem;
+  overflow: hidden;
+  font-size: var(--size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkbox button {
+  flex: 0 1 auto;
+  min-height: var(--control-small);
+  padding-inline: var(--space-md);
+  font-size: var(--size-small);
+}
+
+#panel .deletion {
+  padding-top: var(--space-lg);
+  border-top: var(--edge) solid var(--line);
+}
+
+#panel button.link.bad {
+  color: var(--bad);
+}
+
+#panel .question {
+  display: grid;
+  gap: var(--space-md);
+}
+
+#panel .foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  padding: var(--space-lg) var(--space-xl);
+  border-top: var(--edge) solid var(--line);
+}
+
+#panel .foot > :empty {
+  display: none;
+}
+
+/* Too low for a part that scrolls between two that do not. */
+@media (max-height: 34rem) {
+  #panel {
+    overflow: auto;
+  }
+
+  #panel form {
+    height: auto;
+  }
+
+  #panel .body {
+    overflow: visible;
+  }
+}
+
+/* Mostly the page is there before anybody could read this. */
+#loading {
+  animation: appear 0s 0.5s both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
+@media (scripting: none) {
+  #loading {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meter i,
+  progress::-webkit-progress-value {
+    transition: width var(--time-bar);
+  }
+
+  #panel[open] {
+    animation: slide var(--time-panel) var(--ease-panel);
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(var(--space-xxl));
+    opacity: 0;
+  }
+}
+
+@media (max-width: 66rem) {
+  body {
+    padding-inline: var(--space-lg);
+  }
+
+  .drop {
+    padding-inline: var(--space-lg);
+  }
+
+  #allowance {
+    width: 100%;
+  }
+
+  .list,
+  .list tbody {
+    display: block;
+  }
+
+  .list tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-md) var(--space-lg);
+    padding: var(--space-lg) 0;
+  }
+
+  .list:not(.files) tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .list tbody td {
+    padding: 0 !important;
+  }
+
+  .list tbody td:is(:first-child, :last-child) {
+    grid-column: 1 / -1;
+  }
+
+  /* Only how to sort stays of the titles. */
+  .list thead {
+    display: none;
+  }
+
+  .files thead {
+    display: block;
+    padding-block: var(--space-sm);
+  }
+
+  .files thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-lg);
+  }
+
+  .files th {
+    padding: var(--space-xs) 0 !important;
+  }
+
+  .files th:not([data-column], .label) {
+    display: none;
+  }
+
+  .label {
+    display: block;
+    color: var(--muted);
+    font-size: var(--size-small);
+  }
+
+  .list time {
+    white-space: normal !important;
+  }
+
+  .list .label ~ * {
+    overflow-wrap: anywhere;
+  }
+
+  .files .buttons {
+    flex-wrap: wrap;
+  }
+
+  .files .buttons button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --size-headline-lg: 1.5rem;
+    --size-display: 2rem;
+    --space-section: 2.5rem;
+  }
+
+  #uploads .actions {
+    grid-area: auto / 1 / auto / -1;
+    justify-content: start;
+  }
+
+  #uploads .what {
+    grid-column: 1 / -1;
+  }
+
+  #panel .head,
+  #panel .body,
+  #panel .foot {
+    padding-inline: var(--space-lg);
+  }
+}

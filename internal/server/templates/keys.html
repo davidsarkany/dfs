@@ -1,0 +1,39 @@
+{{define "content"}}
+<p>{{.T "api-keys-rule"}}</p>
+<div id="created" class="box" hidden>
+<p>{{.T "your-new-key"}}: <strong class="key-name"></strong><br>
+<output id="key" aria-live="off"></output></p>
+<p><button type="button" data-copy="" data-copy-from="key">{{.T "copy-key"}}</button></p>
+</div>
+<table class="list keys" hidden>
+<thead>
+<tr>
+<th scope="col">{{.T "name"}}</th>
+<th scope="col">{{.T "created-at"}}</th>
+<th scope="col">{{.T "last-used"}}</th>
+<th scope="col"><span class="hidden">{{.T "actions"}}</span></th>
+</tr>
+</thead>
+<tbody id="keys"></tbody>
+</table>
+<p id="no-keys" hidden>{{.T "no-keys"}}</p>
+<template id="key-row">
+<tr>
+<td class="key-name"></td>
+<td><span class="label">{{.T "created-at"}}: </span><time class="created-at"></time></td>
+<td><span class="label">{{.T "last-used"}}: </span><time class="last-used if-used"></time><span class="if-unused">{{.T "never-used"}}</span></td>
+<td class="actions"><button type="button" class="link delete" data-confirm="{{.T "confirm-revoke"}}">{{.T "revoke"}}<span class="hidden"> <bdi class="key-name"></bdi></span></button></td>
+</tr>
+</template>
+<h2>{{.T "new-key"}}</h2>
+<form id="create" method="post" class="fields">
+<label for="name">{{.T "name"}}</label>
+<input id="name" name="name" autocomplete="off" maxlength="100" aria-describedby="name-rule" required>
+<small id="name-rule">{{.T "key-name-rule"}}</small>
+<button class="main">{{.T "create-key"}}</button>
+</form>
+<template id="notices">
+<p data-notice="key-created">{{.T "key-created"}}</p>
+<p data-notice="key-revoked">{{.T "key-revoked"}}</p>
+</template>
+{{end}}

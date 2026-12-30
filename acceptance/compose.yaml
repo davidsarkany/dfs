@@ -1,0 +1,56 @@
+# What the acceptance test changes in docs/compose.yaml, and what it adds. Only for
+# scripts/acceptance.sh. Paths are relative to docs/.
+services:
+  # docs/nginx.conf as it is: DFS is on 127.0.0.1 for it, like on a server without containers.
+  nginx:
+    image: nginx:1.29.8
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - certs:/etc/nginx/certs:ro
+    networks:
+      default:
+        aliases: [files.example.com]
+
+  # The restart policy of the sample stays: it starts the server again after a kill.
+  dfs:
+    image: ${SERVER_IMAGE:?}
+    ports: !reset []
+    network_mode: service:nginx
+    # The client must see the server process, also the next one after a kill.
+    pid: service:nginx
+    environment:
+      # Nobody but Nginx can reach it.
+      DFS_LISTEN: 127.0.0.1:8080
+      DFS_TRUSTED_PROXIES: 127.0.0.1
+      # So that little more than the size of the content is needed.
+      DFS_MIN_FREE_SPACE: 100MB
+
+  certificate:
+    image: ${CLIENT_IMAGE:?}
+    profiles: [client]
+    command: certificate
+    network_mode: none
+    volumes:
+      - certs:/certs
+
+  client:
+    image: ${CLIENT_IMAGE:?}
+    profiles: [client]
+    command: run
+    # The same user as the server has, so it may kill it without any extra rights.
+    pid: service:nginx
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      PASSWORD: ${PASSWORD:?}
+      SEED: ${SEED:?}
+      SIZE: ${SIZE:?}
+    volumes:
+      - certs:/certs:ro
+
+volumes:
+  data:
+    name: ${COMPOSE_PROJECT_NAME}-data
+  certs:
+    name: ${COMPOSE_PROJECT_NAME}-certs

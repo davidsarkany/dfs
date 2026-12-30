@@ -1,0 +1,19 @@
+{{define "content"}}
+<div class="ticket">
+  <div class="kind" aria-hidden="true">{{or .Kind (.T "file")}}</div>
+  <div>
+    <h1><bdi class="name">{{.File.Name}}</bdi></h1>
+    <p class="muted">{{.Size .File.Size}}</p>
+  </div>
+</div>
+{{- if .Error}}
+<p id="problem" class="error" role="alert">{{.ErrorText}}</p>
+{{- end}}
+<form class="fields" method="post">
+{{- if .NeedsPassword}}
+<label for="password">{{.T "download-password"}}</label>
+<input id="password" name="password" type="password" autocomplete="off"{{if .Error}} aria-describedby="problem"{{end}} required>
+{{- end}}
+<button class="main">{{.T "download"}}{{template "icon-download"}}</button>
+</form>
+{{end}}

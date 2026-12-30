@@ -1,0 +1,27 @@
+version: 2
+updates:
+  # Only the direct dependencies. modernc.org/libc and modernc.org/memory have to be the versions that
+  # modernc.org/sqlite asks for, so they only change together with it.
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    allow: [{ dependency-type: direct }]
+    commit-message: { prefix: build, include: scope }
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/docker]
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci, include: scope }
+    groups:
+      actions: { patterns: ["*"] }
+  # A new version of Go has to go into more files than these, see scripts/check-versions.sh.
+  - package-ecosystem: docker
+    directories: [/, /acceptance, /browser]
+    schedule: { interval: weekly }
+    commit-message: { prefix: build, include: scope }
+    groups:
+      images: { patterns: ["*"] }
+  # Playwright has to be the same version in several files, see "Browser tests" in CONTRIBUTING.md.
+  - package-ecosystem: npm
+    directory: /browser
+    schedule: { interval: weekly }
+    commit-message: { prefix: test, include: scope }

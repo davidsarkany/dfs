@@ -1,0 +1,38 @@
+{{define "content"}}
+<table class="list">
+<thead>
+<tr>
+<th scope="col">{{.T "username"}}</th>
+<th scope="col">{{.T "role"}}</th>
+<th scope="col">{{.T "state"}}</th>
+<th scope="col">{{.T "files"}}</th>
+<th scope="col">{{.T "unfinished"}}</th>
+<th scope="col">{{.T "storage"}}</th>
+</tr>
+</thead>
+<tbody id="users"></tbody>
+</table>
+<template id="user-row">
+<tr>
+<td><a class="to-user"></a></td>
+<td><span class="if-admin">{{.T "admin"}}</span><span class="if-user">{{.T "user"}}</span></td>
+<td><strong class="expired if-disabled">{{.T "disabled"}}</strong><span class="if-active">{{.T "active"}}</span></td>
+<td><span class="label">{{.T "files"}}: </span><span class="files-of-user number"></span></td>
+<td><span class="label">{{.T "unfinished"}}: </span><span class="uploads-of-user number"></span></td>
+<td><span class="if-storage-limited"><span class="label">{{.T "storage"}}: </span><span class="storage number">{{.T "used-of"}}</span></span></td>
+</tr>
+</template>
+<h2>{{.T "new-user"}}</h2>
+<form id="create" method="post" class="fields">
+<label for="username">{{.T "username"}}</label>
+<input id="username" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" aria-describedby="username-rule" required>
+<small id="username-rule">{{.T "username-rule"}}</small>
+{{template "new-password" .UserPasswordField}}
+<label><input type="checkbox" name="admin"> {{.T "create-as-admin"}}</label>
+<button class="main">{{.T "create-user"}}</button>
+</form>
+<template id="notices">
+<p data-notice="user-created">{{.T "user-created"}}</p>
+<p data-notice="user-deleted">{{.T "user-deleted"}}</p>
+</template>
+{{end}}

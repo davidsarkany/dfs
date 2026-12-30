@@ -1,0 +1,8 @@
+{{define "content"}}
+<p>{{.T "owner"}}: <a id="owner"></a></p>
+<p class="space muted">{{.T "space-of-user"}}</p>
+{{template "file-list" .}}
+<template id="notices">
+{{template "file-notices" .}}
+</template>
+{{end}}

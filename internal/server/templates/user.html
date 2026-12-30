@@ -1,0 +1,44 @@
+{{define "content"}}
+<section class="box">
+<p><strong id="username"></strong> · <span class="if-admin">{{.T "admin"}}</span><span class="if-user">{{.T "user"}}</span> · <strong class="expired if-disabled">{{.T "disabled"}}</strong><span class="if-active">{{.T "active"}}</span></p>
+<p><a id="to-files">{{.T "files"}}</a>: <span class="files-of-user"></span><br>
+{{.T "unfinished"}}: <span class="uploads-of-user"></span></p>
+</section>
+<section class="box">
+<h2>{{.T "user-limits"}}</h2>
+<p class="if-admin">{{.T "user-limits-of-admin"}}</p>
+<p>{{.T "max-storage"}}: <span class="if-storage-limited storage">{{.T "used-of"}}</span><span class="if-storage-unlimited">{{.T "no-user-limit"}}</span><br>
+{{.T "max-file-size"}}: <span class="if-size-limited max-file-size"></span><span class="if-size-unlimited">{{.T "no-user-limit"}}</span><span class="if-size-above"> (<span class="server-max-file-size">{{.T "max-file-size-above"}}</span>)</span><br>
+{{.T "max-expiry-days"}}: <span class="if-expiry-limited max-expiry-days"></span><span class="if-expiry-unlimited">{{.T "no-user-limit"}}</span></p>
+<p class="if-other"><a id="to-limits">{{.T "change-user-limits"}}</a></p>
+<p class="if-oneself">{{.T "not-oneself"}}</p>
+</section>
+<div class="if-other">
+<section class="box">
+<h2>{{.T "password"}}</h2>
+<p><a id="to-password">{{.T "set-user-password"}}</a></p>
+</section>
+<section class="box">
+<h2>{{.T "state"}}</h2>
+<p><span class="if-disabled">{{.T "enable-user-rule"}}</span><span class="if-active">{{.T "disable-user-rule"}}</span></p>
+<p><button type="button" class="if-disabled" data-change="enable">{{.T "enable-user"}}</button><button type="button" class="if-active" data-change="disable">{{.T "disable-user"}}</button></p>
+</section>
+<section class="box">
+<h2>{{.T "role"}}</h2>
+<p><span class="if-admin">{{.T "make-user-rule"}}</span><span class="if-user">{{.T "make-admin-rule"}}</span></p>
+<p><button type="button" class="if-admin" data-change="make-user">{{.T "make-user"}}</button><button type="button" class="if-user" data-change="make-admin">{{.T "make-admin"}}</button></p>
+</section>
+<section class="box">
+<h2>{{.T "delete"}}</h2>
+<p><a id="to-delete">{{.T "delete-user"}}</a></p>
+</section>
+</div>
+<template id="notices">
+<p data-notice="user-password-set">{{.T "user-password-set"}}</p>
+<p data-notice="user-limits-set">{{.T "user-limits-set"}}</p>
+<p data-notice="user-is-disabled">{{.T "user-is-disabled"}}</p>
+<p data-notice="user-is-enabled">{{.T "user-is-enabled"}}</p>
+<p data-notice="user-is-admin">{{.T "user-is-admin"}}</p>
+<p data-notice="user-is-no-admin">{{.T "user-is-no-admin"}}</p>
+</template>
+{{end}}

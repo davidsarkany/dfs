@@ -1,0 +1,93 @@
+{{define "panel"}}
+<dialog id="panel" aria-labelledby="panel-title"
+data-password-saved="{{.T "password-saved"}}"
+data-password-removed="{{.T "password-removed"}}"
+data-password-unknown="{{.T "password-saving-unknown"}}"
+data-limits-not-saved="{{.T "limits-not-saved"}}"
+data-limits-unknown="{{.T "limits-saving-unknown"}}"
+data-nothing-changed="{{.T "nothing-changed"}}"
+data-saving="{{.T "saving"}}"
+data-deleting="{{.T "deleting"}}"
+data-gone="{{.T "file-gone"}}"
+data-no-longest-expiry="{{.T "no-longest-expiry"}}"
+data-longest-expiry-changed="{{.T "longest-expiry-changed"}}"
+data-expiry-too-late="{{.T "expiry-too-late"}}">
+<form id="settings" method="post" novalidate>
+<div class="head">
+<h2 id="panel-title" tabindex="-1"><bdi class="name"></bdi></h2>
+<button type="button" class="close">{{template "icon-close"}}<span class="hidden">{{.T "close"}}</span></button>
+</div>
+<div class="body">
+<div class="known">
+<p class="if-missing"><strong class="tag bad">{{.T "content-missing"}}</strong><br>
+{{.T "content-missing-why"}}</p>
+<p class="if-expired"><strong class="tag bad">{{.T "expired"}}</strong> <time class="expired-at"></time><br>
+{{.T "removed-after"}}: <time class="remove-at"></time></p>
+<dl>
+<dt>{{.T "size"}}</dt><dd class="size"></dd>
+<dt>{{.T "uploaded-at"}}</dt><dd><time class="uploaded-at"></time></dd>
+<dt>{{.T "downloads"}}</dt><dd><span class="if-limited">{{.T "used-of"}}</span><span class="if-unlimited"></span></dd>
+<dt class="if-downloaded">{{.T "last-download"}}</dt><dd class="if-downloaded"><time class="last-download"></time></dd>
+</dl>
+<fieldset>
+<legend>{{.T "links"}}</legend>
+<div class="linkbox"><span class="link-text"></span><button type="button" class="copy-link" data-copy="" aria-label="{{.T "copy-link"}}">{{template "icon-copy"}}<span class="copy-text">{{.T "copy"}}</span></button></div>
+<small>{{.T "link-rule"}}</small>
+<div class="linkbox"><span class="direct-link-text"></span><button type="button" class="copy-direct-link" data-copy="" aria-label="{{.T "copy-direct-link"}}">{{template "icon-copy"}}<span class="copy-text">{{.T "copy"}}</span></button></div>
+<small>{{.T "direct-link-rule"}}</small>
+</fieldset>
+</div>
+<p class="loading" role="status">{{.T "loading"}}</p>
+<fieldset class="settings" role="none" hidden>
+<fieldset>
+<legend>{{.T "expiry"}}</legend>
+<label class="choice"><input type="radio" name="expiry" value="keep"> <span>{{.T "keep-expiry"}}: <time class="if-expires expires-at"></time><span class="if-endless">{{.T "never-expires"}}</span></span></label>
+<label class="choice"><input type="radio" name="expiry" value="never"> {{.T "no-expiry"}}</label>
+<label class="choice"><input type="radio" name="expiry" value="longest" aria-describedby="longest-expiry-rule"> <span>{{.T "longest-expiry"}}: <time class="latest"></time></span></label>
+<small id="longest-expiry-rule" class="of-longest">{{.T "longest-expiry-rule"}}</small>
+<label class="choice"><input type="radio" name="expiry" value="days"> {{.T "new-expiry"}}</label>
+<div class="of-days fields">
+<label for="new-expiry-days">{{.T "expiry-days"}}</label>
+<input id="new-expiry-days" name="expiry_days" inputmode="numeric" autocomplete="off" aria-describedby="new-expiry-days-rule" data-error="{{.T "bad-expiry-days"}}">
+<small id="new-expiry-days-rule">{{.T "expiry-days-rule"}} <span class="at-most">{{.T "expiry-days-at-most"}}</span></small>
+</div>
+<p class="if-over over">{{.T "expiry-over"}}</p>
+</fieldset>
+<fieldset class="fields">
+<legend>{{.T "downloads"}}</legend>
+<label for="new-max-downloads">{{.T "max-downloads"}}</label>
+<input id="new-max-downloads" name="max_downloads" inputmode="numeric" autocomplete="off" aria-describedby="new-max-downloads-rule" data-error="{{.T "bad-max-downloads"}}">
+<small id="new-max-downloads-rule">{{.T "max-downloads-rule"}}</small>
+</fieldset>
+<fieldset class="fields">
+<legend>{{.T "download-password"}}</legend>
+<p><span class="if-set">{{.T "has-download-password"}}</span><span class="if-unset">{{.T "no-download-password"}}</span> {{.T "download-password-change-rule"}}</p>
+{{template "new-password" (.DownloadPasswordField "file-password")}}
+<label class="choice if-set"><input type="checkbox" name="remove" aria-describedby="remove-rule"> {{.T "remove-download-password"}}</label>
+<small id="remove-rule" hidden>{{.T "remove-password-rule"}}</small>
+</fieldset>
+<div class="deletion">
+<button type="button" class="link bad ask-delete">{{.T "delete-file"}}</button>
+<div class="question" role="group" aria-labelledby="delete-question" hidden>
+<p id="delete-question" class="name">{{.T "confirm-delete"}}</p>
+<div class="buttons"><button type="button" class="bad delete">{{.T "delete-for-good"}}</button>
+<button type="button" class="keep-file">{{.T "cancel"}}</button></div>
+</div>
+</div>
+</fieldset>
+</div>
+<div class="foot">
+<div class="problem" role="alert" tabindex="-1"></div>
+<p class="signed-out error" role="alert" tabindex="-1" hidden>{{.T "signed-out"}} <a href="/-/sign-in" target="_blank" rel="noopener">{{.T "sign-in-elsewhere"}}</a></p>
+<p class="progress muted" role="status" tabindex="-1"></p>
+<button type="button" class="retry" hidden>{{.T "try-again"}}</button>
+<div class="unsaved question" role="group" aria-labelledby="unsaved-question" hidden>
+<p id="unsaved-question">{{.T "confirm-close"}}</p>
+<div class="buttons"><button type="button" class="go-on">{{.T "go-on-editing"}}</button>
+<button type="button" class="bad throw-away">{{.T "close-unsaved"}}</button></div>
+</div>
+<button class="main save" hidden>{{.T "save"}}</button>
+</div>
+</form>
+</dialog>
+{{end}}
