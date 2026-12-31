@@ -195,7 +195,7 @@ func openIfReady(ctx context.Context, dataDir string, who opener, log *slog.Logg
 		if err := removeScratch(dataDir); err != nil {
 			log.Error("cannot remove what an interrupted Snapshot has left", "error", err)
 		}
-		if err := rotateAll(dataDir, time.Now()); err != nil {
+		if err := rotateAll(dataDir); err != nil {
 			log.Error("cannot remove the oldest Snapshots", "error", err)
 		}
 	}
