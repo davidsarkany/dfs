@@ -529,6 +529,8 @@ func TestChunkThatPauses(t *testing.T) {
 	} {
 		expectEnd(t, name, send(c.path, "1000", second[:500]), c.status, c.code)
 		expectEnd(t, name+", unknown length", send(c.path, "chunked", "3e8\r\n"+second[:500]), c.status, c.code)
+		// Go gives another error if only the very end is missing.
+		expectEnd(t, name+", without its end", send(c.path, "chunked", "3e8\r\n"+second+"\r\n0\r\n"), c.status, c.code)
 	}
 	if state := d.askUpload(id); state.Received != 1000 {
 		t.Fatalf("what has arrived is not there: %+v", state)

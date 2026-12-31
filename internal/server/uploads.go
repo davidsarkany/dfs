@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strconv"
 	"time"
 
@@ -400,8 +399,10 @@ func (s *Server) claimedUpload(w http.ResponseWriter, r *http.Request, user stor
 	if errors.Is(err, store.ErrNotFound) {
 		// The browser may have missed the answer to the last chunk.
 		err := s.skipChunk(w, r)
-		if answer, ok := w.(*cuttableAnswer); ok && !answer.wasCut() && errors.Is(err, os.ErrDeadlineExceeded) {
-			// With the pause, Go has cancelled the context, so nothing can be looked up.
+		// After a pause, Go has cancelled the context, so nothing can be looked up. A cut does that
+		// too, but failUpload knows it. The order is the same as there.
+		isCancelled := err != nil && r.Context().Err() != nil
+		if answer, ok := w.(*cuttableAnswer); isCancelled && !(ok && answer.wasCut()) {
 			s.refuseUpload(w, r, http.StatusBadRequest, 0, newProblem(r, "chunk-incomplete"))
 			return upload, false
 		}
