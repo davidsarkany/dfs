@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/davidsarkany/dfs/internal/server"
 )
 
 // uploadState is the server's answer to requests about an Upload.
@@ -497,6 +499,57 @@ func TestNewerRequestTakesOverUpload(t *testing.T) {
 		t.Errorf("both requests succeeded: %s", answer)
 	}
 	d.expectContent(state, content)
+}
+
+// A chunk may take its time, but not pause, whatever becomes of it.
+func TestChunkThatPauses(t *testing.T) {
+	const pause = 400 * time.Millisecond
+	s := startServiceIn(t, t.TempDir(), "", 0, func(cfg *server.Config) {
+		cfg.UploadPause, cfg.FormTimeout = pause, 200*time.Millisecond
+	})
+	d := signedInDevice(t, s.URL)
+	content := testContent(2000)
+	first, second := content[:1000], content[1000:]
+	id := d.startUpload("x", 2000).ID
+	d.putChunk(id, 0, first)
+	send := func(path, length, part string) net.Conn {
+		return d.begin(request{http.MethodPut, strings.TrimPrefix(path, "/api/v1/"), nil}, length, part)
+	}
+
+	good := d.chunkPath(id, 1000, second)
+	for name, c := range map[string]struct {
+		path, code string
+		status     int
+	}{
+		"right":        {good, "chunk-incomplete", http.StatusBadRequest},
+		"wrong offset": {d.chunkPath(id, 0, first), "wrong-offset", http.StatusConflict},
+		"wrong claim":  {good + "x", "taken-over", http.StatusLocked},
+		"no Upload":    {strings.Replace(good, id, "nothing", 1), "chunk-incomplete", http.StatusBadRequest},
+		"no SHA-256":   {strings.Replace(good, "sha256=", "x=", 1), "bad-request", http.StatusBadRequest},
+	} {
+		expectEnd(t, name, send(c.path, "1000", second[:500]), c.status, c.code)
+		expectEnd(t, name+", unknown length", send(c.path, "chunked", "3e8\r\n"+second[:500]), c.status, c.code)
+	}
+	if state := d.askUpload(id); state.Received != 1000 {
+		t.Fatalf("what has arrived is not there: %+v", state)
+	}
+
+	// Slowly, and then the server takes longer than the pause. The connection stays.
+	conn := send(good, "1000", second[:500])
+	for i := 500; i < 1000; i += 100 {
+		time.Sleep(pause / 3)
+		if i == 900 {
+			time.AfterFunc(2*pause, s.lockDatabase(t))
+		}
+		io.WriteString(conn, second[i:i+100])
+	}
+	answers := bufio.NewReader(conn)
+	resp := must(http.ReadResponse(answers, nil))
+	d.expectContent(readState(t, page{resp, string(must(io.ReadAll(resp.Body)))}), content)
+	fmt.Fprint(conn, "GET /-/health HTTP/1.1\r\nHost: x\r\n\r\n")
+	if next, err := http.ReadResponse(answers, nil); err != nil || next.StatusCode != http.StatusOK {
+		t.Errorf("the next request on the connection: %v, %v", next, err)
+	}
 }
 
 // sendHalfChunk starts to send the first chunk of an Upload, but not its rest.

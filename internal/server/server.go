@@ -56,7 +56,7 @@ type Config struct {
 	LinkWait       time.Duration  // the period for counting them and for waiting
 	MaxSignIns     int            // how many are handled at the same time
 	FormTimeout    time.Duration  // how long a request body may take to arrive, if it has no content of a File
-	UploadPause    time.Duration  // for how long an Upload in a single request may bring no data
+	UploadPause    time.Duration  // for how long the content of a File may bring no data while it is sent
 	LogRecipientIP bool           // whether the log may have the addresses of Recipients
 	LogSignInIP    bool           // whether the log has a line with the address for each sign-in attempt
 }

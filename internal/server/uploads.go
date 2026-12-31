@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"time"
 
@@ -232,7 +233,12 @@ func (s *Server) getUpload(w http.ResponseWriter, r *http.Request, user store.Us
 // one ended, the answer says where to go on, so a sender that has missed an
 // answer can always continue.
 func (s *Server) putChunk(w http.ResponseWriter, r *http.Request, user store.User) {
-	endBodyTimeout(w) // a chunk may take longer
+	answer := &cuttableAnswer{ResponseWriter: w}
+	w = answer
+	if r.ContentLength != 0 { // or there must be no deadline, see limitBody
+		// A chunk may take longer than other bodies, also if it is only skipped.
+		r.Body = io.NopCloser(steadyBody{r.Body, answer, s.cfg.UploadPause})
+	}
 	id, query := r.PathValue("id"), r.URL.Query()
 	offset, err := strconv.ParseInt(query.Get("offset"), 10, 64)
 	sum, sumErr := hex.DecodeString(query.Get("sha256"))
@@ -247,8 +253,6 @@ func (s *Server) putChunk(w http.ResponseWriter, r *http.Request, user store.Use
 	}
 	// If a connection breaks, the server may notice much later than the browser.
 	// So the newest request wins, and there is never more than one writing.
-	answer := &cuttableAnswer{ResponseWriter: w}
-	w = answer
 	defer s.cutWithKey(user, answer.cut)()
 	end, err := s.uploads.takeOver(r.Context(), turnKey(user.ID, id), answer.cut)
 	if errors.Is(err, errSuperseded) {
@@ -395,7 +399,12 @@ func (s *Server) claimedUpload(w http.ResponseWriter, r *http.Request, user stor
 	upload, err := s.cfg.Store.Upload(r.Context(), user, r.PathValue("id"))
 	if errors.Is(err, store.ErrNotFound) {
 		// The browser may have missed the answer to the last chunk.
-		s.skipChunk(w, r)
+		err := s.skipChunk(w, r)
+		if answer, ok := w.(*cuttableAnswer); ok && !answer.wasCut() && errors.Is(err, os.ErrDeadlineExceeded) {
+			// With the pause, Go has cancelled the context, so nothing can be looked up.
+			s.refuseUpload(w, r, http.StatusBadRequest, 0, newProblem(r, "chunk-incomplete"))
+			return upload, false
+		}
 		s.answerEnded(w, r, user)
 		return upload, false
 	} else if err != nil {
@@ -452,9 +461,10 @@ func (s *Server) finished(ctx context.Context, file store.File) (uploadState, er
 }
 
 // skipChunk reads a chunk that is not needed. Many browsers do not see an answer
-// that comes while they are still sending.
-func (s *Server) skipChunk(w http.ResponseWriter, r *http.Request) {
-	io.Copy(io.Discard, limitChunk(w, r, s.cfg.ChunkSize))
+// that comes while they are still sending. The error says why it has not arrived.
+func (s *Server) skipChunk(w http.ResponseWriter, r *http.Request) error {
+	_, err := io.Copy(io.Discard, limitChunk(w, r, s.cfg.ChunkSize))
+	return err
 }
 
 // limitChunk limits how much is read of a request. If there is more, the connection
