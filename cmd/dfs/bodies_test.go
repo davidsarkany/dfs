@@ -172,6 +172,106 @@ func TestBodyThatNeverArrives(t *testing.T) {
 	}
 }
 
+// beginPage is begin for what is not an endpoint, without anybody signed in.
+func beginPage(t *testing.T, s *service, method, path, length, part string) net.Conn {
+	t.Helper()
+	conn := must(net.Dial("tcp", s.Listener.Addr().String()))
+	t.Cleanup(func() { conn.Close() })
+	conn.SetReadDeadline(time.Now().Add(15 * time.Second))
+	announced := "Content-Length: " + length
+	if length == "chunked" {
+		announced = "Transfer-Encoding: chunked"
+	}
+	fmt.Fprintf(conn, "%s %s HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\n%s\r\n\r\n%s", method, path, announced, part)
+	return conn
+}
+
+// The same as TestBodyThatNeverArrives, for the pages and links.
+func TestPageBodyThatNeverArrives(t *testing.T) {
+	s := startServiceIn(t, t.TempDir(), "", 0, func(cfg *server.Config) { cfg.FormTimeout = 500 * time.Millisecond })
+	d := signedInDevice(t, s.URL)
+	open, protected := d.upload("x", "content").File, d.uploadWithPassword("y", filePassword).File
+	var all sync.WaitGroup
+	for _, c := range []struct {
+		method, path string
+		status       int
+	}{
+		{http.MethodGet, "/", http.StatusBadRequest},
+		{http.MethodGet, "/-/", http.StatusBadRequest},
+		{http.MethodGet, "/-/health", http.StatusBadRequest},
+		{http.MethodGet, "/-/static/x/style.css", http.StatusBadRequest},
+		{http.MethodGet, path(t, open.Link), http.StatusBadRequest},
+		{http.MethodGet, path(t, open.DirectLink), http.StatusBadRequest},
+		{http.MethodPost, path(t, open.Link), http.StatusSeeOther},
+		{http.MethodPost, path(t, protected.Link), http.StatusBadRequest},
+		{http.MethodPost, "/nothing", http.StatusNotFound},
+		{http.MethodPut, "/nothing", http.StatusNotFound},
+		{http.MethodDelete, "/-/", http.StatusNotFound},
+		{http.MethodOptions, "/nothing", http.StatusNotFound},
+		{http.MethodOptions, "*", http.StatusBadRequest},
+	} {
+		for length, part := range map[string]string{"100": "p", "chunked": "64\r\np"} {
+			all.Go(func() {
+				name := c.method + " " + c.path + ", " + length
+				begin := time.Now()
+				answer := bufio.NewReader(beginPage(t, s, c.method, c.path, length, part))
+				resp, err := http.ReadResponse(answer, nil)
+				if err != nil {
+					t.Errorf("%s: no answer: %v", name, err)
+					return
+				}
+				if resp.StatusCode != c.status {
+					t.Errorf("%s: got %s, want %d", name, resp.Status, c.status)
+				}
+				page, _ := io.ReadAll(resp.Body)
+				if c.method == http.MethodGet && !strings.Contains(string(page), "The request could not be read completely") {
+					t.Errorf("%s: got %s", name, page)
+				}
+				if _, err := io.Copy(io.Discard, answer); errors.Is(err, os.ErrDeadlineExceeded) || time.Since(begin) > 10*time.Second {
+					t.Errorf("%s: the connection is still open after %v", name, time.Since(begin))
+				}
+			})
+		}
+	}
+	all.Wait()
+}
+
+// Go would answer this request itself, and wait for its body without limit.
+func TestGeneralOptionsReachTheHandler(t *testing.T) {
+	env, stop := startServer(t, t.TempDir())
+	defer stop()
+	conn := must(net.Dial("tcp", env["DFS_LISTEN"]))
+	defer conn.Close()
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	fmt.Fprint(conn, "OPTIONS * HTTP/1.1\r\nHost: x\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("X-Robots-Tag") == "" {
+		t.Errorf("got %s, %v", resp.Status, resp.Header)
+	}
+}
+
+// A proxy can pass on a request without a body as one of unknown length. The time for a body is
+// over long before the end of the Download, and must not cut it.
+func TestDownloadWithEmptyBodyOfUnknownLength(t *testing.T) {
+	const timeout = 300 * time.Millisecond
+	s := startServiceIn(t, t.TempDir(), "", 0, func(cfg *server.Config) { cfg.FormTimeout = timeout })
+	content := strings.Repeat("x", maxFileSize)
+	file := signedInDevice(t, s.URL).upload("x", content).File
+	conn := beginPage(t, s, http.MethodGet, path(t, file.DirectLink), "chunked", "0\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * timeout) // most of the content does not fit into the buffers of the connection
+	got, err := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || err != nil || string(got) != content {
+		t.Errorf("got %s with %d bytes, %v", resp.Status, len(got), err)
+	}
+}
+
 // What has no body may take longer than the time for one.
 func TestFormTimeoutDoesNotCutChanges(t *testing.T) {
 	s, admin, _, _ := bodyFixture(t)

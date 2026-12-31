@@ -210,7 +210,7 @@ const (
 	bodyIsTooLarge // so something in it is too long
 )
 
-// limitBody limits the size of the body of a request to an endpoint, and the time that it may
+// limitBody limits the size of the body of every request, and the time that it may
 // take to arrive. This holds for whoever sends it, whether anything reads it or not: Go
 // reads some of what is left over before the next request. Whoever reads the body to its end
 // must call endBodyTimeout.

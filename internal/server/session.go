@@ -74,7 +74,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusTooManyRequests, waitProblem(w, r, wait, "wait-for-password"))
 	}
 	// Unknown Users count too, so that the answer does not reveal who exists.
-	target := newFailureKey(clientAddress(r, s.cfg.TrustedProxies), "user "+strings.ToLower(given.Username))
+	target := s.passwordTarget(r, given.Username)
 	if wait := s.wrongPasswords.wait(target); wait > 0 {
 		mustWait(wait)
 		return
@@ -142,6 +142,11 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	writeAnswer(w, r, http.StatusNoContent, nil)
 }
 
+// passwordTarget is under what wrong passwords of a User count, whatever they are entered for.
+func (s *Server) passwordTarget(r *http.Request, username string) failureKey {
+	return newFailureKey(clientAddress(r, s.cfg.TrustedProxies), "user "+strings.ToLower(username))
+}
+
 // logSignIn logs the result of an attempt to sign in, if that is allowed. Tools like
 // fail2ban read these lines, so they must stay as they are.
 //
@@ -176,6 +181,8 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// changePassword needs the present password too. Wrong ones count like those for signing in, or
+// whoever finds a browser that is signed in could try as many as they like.
 func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user store.User) {
 	refuse := func(code string) { s.refuse(w, r, http.StatusUnprocessableEntity, newProblem(r, code)) }
 	badLength := func() { s.refuseUserPassword(w, r) }
@@ -193,9 +200,26 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user sto
 		return
 	}
 
+	mustWait := func(wait time.Duration) {
+		s.refuse(w, r, http.StatusTooManyRequests, waitProblem(w, r, wait, "wait-for-password"))
+	}
+	target := s.passwordTarget(r, user.Username)
+	if wait := s.wrongPasswords.wait(target); wait > 0 {
+		mustWait(wait)
+		return
+	}
 	ok, err := password.Matches(r.Context(), given.Current, user.PasswordHash)
 	if err != nil {
 		s.failRequest(w, r, err)
+		return
+	}
+	// Others may have failed since the check above.
+	check := s.wrongPasswords.wait
+	if !ok {
+		check = s.wrongPasswords.failed
+	}
+	if wait := check(target); wait > 0 {
+		mustWait(wait)
 		return
 	}
 	if !ok {
@@ -231,6 +255,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user sto
 		return
 	}
 
+	s.wrongPasswords.succeeded(target)
 	// This device has a new token too, in case the old one was stolen.
 	s.setCookie(w, token)
 	writeAnswer(w, r, http.StatusNoContent, nil)
