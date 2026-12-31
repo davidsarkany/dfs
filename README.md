@@ -14,7 +14,7 @@ with a link can download, without an account.
 
 | The settings of a File | What a Recipient sees |
 | --- | --- |
-| ![The panel of a File, with its links, expiry and maximum number of Downloads](docs/images/file-settings.png) | ![The Download Page, with the name and size of the File and a button](docs/images/download-page.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/file-settings-dark.png"><img src="docs/images/file-settings.png" alt="The panel of a File, with its links, expiry and maximum number of Downloads"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/download-page-dark.png"><img src="docs/images/download-page.png" alt="The Download Page, with the name and size of the File and a button"></picture> |
 
 ## Features
 
