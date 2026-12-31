@@ -197,6 +197,8 @@ func serveUntil(ctx context.Context, listener net.Listener, handler http.Handler
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          stdlog.New(withoutAddresses{log}, "", 0),
+		// Go would wait for the body of "OPTIONS *" without limit.
+		DisableGeneralOptionsHandler: true,
 	}
 	failed := make(chan error, 1)
 	go func() { failed <- srv.Serve(listener) }()

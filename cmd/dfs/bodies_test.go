@@ -207,6 +207,8 @@ func TestPageBodyThatNeverArrives(t *testing.T) {
 		{http.MethodPost, "/nothing", http.StatusNotFound},
 		{http.MethodPut, "/nothing", http.StatusNotFound},
 		{http.MethodDelete, "/-/", http.StatusNotFound},
+		{http.MethodOptions, "/nothing", http.StatusNotFound},
+		{http.MethodOptions, "*", http.StatusBadRequest},
 	} {
 		for length, part := range map[string]string{"100": "p", "chunked": "64\r\np"} {
 			all.Go(func() {
@@ -229,6 +231,23 @@ func TestPageBodyThatNeverArrives(t *testing.T) {
 		}
 	}
 	all.Wait()
+}
+
+// Go would answer this request itself, and wait for its body without limit.
+func TestGeneralOptionsReachTheHandler(t *testing.T) {
+	env, stop := startServer(t, t.TempDir())
+	defer stop()
+	conn := must(net.Dial("tcp", env["DFS_LISTEN"]))
+	defer conn.Close()
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	fmt.Fprint(conn, "OPTIONS * HTTP/1.1\r\nHost: x\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("X-Robots-Tag") == "" {
+		t.Errorf("got %s, %v", resp.Status, resp.Header)
+	}
 }
 
 // A proxy can pass on a request without a body as one of unknown length. The time for a body is

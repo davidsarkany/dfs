@@ -130,6 +130,7 @@ func startServiceIn(t *testing.T, dataDir, baseURL string, minFree int64, change
 		t.Fatal(err)
 	}
 	s.Config.Handler = handler
+	s.Config.DisableGeneralOptionsHandler = true // like the real server
 	s.Config.ConnState = func(conn net.Conn, state http.ConnState) {
 		switch state {
 		case http.StateNew: // an earlier connection can have had the same address
