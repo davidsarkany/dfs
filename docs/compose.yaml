@@ -6,7 +6,7 @@ services:
   dfs:
     # An exact version, not "latest": a newer one can upgrade the database, and that should only
     # happen when you want it.
-    image: ghcr.io/davidsarkany/dfs:1.0.0
+    image: ghcr.io/davidsarkany/dfs:1.0.1
     restart: unless-stopped
     ports:
       # Only this machine can reach it. The proxy in front of it terminates TLS.
