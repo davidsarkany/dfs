@@ -4,6 +4,8 @@
 
 - A request to a page or link whose body does not arrive is ended after 10 seconds. It could keep a
   connection open without limit.
+- Wrong passwords under "Change password" count like those for signing in: after 5 of them, the IP
+  address has to wait 15 minutes for that User.
 
 ## 1.0.0
 
