@@ -275,6 +275,52 @@ func TestSimultaneousWrongPasswords(t *testing.T) {
 	}
 }
 
+// Those for signing in and for changing the password take part in the same count.
+func TestSimultaneousWrongPasswordsOfBothKinds(t *testing.T) {
+	s := startBehindProxy(t)
+	signedIn := deviceAt(t, s, "192.0.2.1")
+	expectDone(t, signedIn.signIn(adminName, adminPassword))
+	var answers []<-chan page
+	for range 15 {
+		change := signedIn.apiRequest(http.MethodPut, "password", passwordBody{"wrong password", "a new password", "a new password"})
+		answers = append(answers, signedIn.sendInBackground(change))
+		other := deviceAt(t, s, "192.0.2.1")
+		answers = append(answers, other.sendInBackground(other.signInRequest(adminName, "wrong password")))
+	}
+	count := map[int]int{}
+	for _, answer := range answers {
+		p := <-answer
+		if p.Response == nil {
+			t.FailNow()
+		}
+		count[p.StatusCode]++
+	}
+	if wrong := count[http.StatusUnprocessableEntity] + count[http.StatusUnauthorized]; wrong != 5 || count[http.StatusTooManyRequests] != 25 {
+		t.Errorf("got these answers: %v", count)
+	}
+}
+
+func TestSimultaneousWrongPasswordChanges(t *testing.T) {
+	s := startBehindProxy(t)
+	d := deviceAt(t, s, "192.0.2.1")
+	expectDone(t, d.signIn(adminName, adminPassword))
+	var answers []<-chan page
+	for range 30 {
+		answers = append(answers, d.sendInBackground(d.apiRequest(http.MethodPut, "password", passwordBody{"wrong password", "a new password", "a new password"})))
+	}
+	count := map[int]int{}
+	for _, answer := range answers {
+		p := <-answer
+		if p.Response == nil {
+			t.FailNow()
+		}
+		count[p.StatusCode]++
+	}
+	if count[http.StatusUnprocessableEntity] != 5 || count[http.StatusTooManyRequests] != 25 {
+		t.Errorf("got these answers: %v", count)
+	}
+}
+
 func TestIPv6AddressesOfOneNetworkCountTogether(t *testing.T) {
 	s := startBehindProxy(t)
 	for i := range 5 {
