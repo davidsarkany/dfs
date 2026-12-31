@@ -115,6 +115,62 @@ func TestWrongPasswordsAreForgottenAfter15Minutes(t *testing.T) {
 	expectWait(t, d.signIn(adminName, adminPassword), 15*time.Minute, waitForSignIn)
 }
 
+func expectWrongCurrentPasswords(t *testing.T, d *device, times int) {
+	t.Helper()
+	for range times {
+		expectProblem(t, d.changePassword("wrong password", "a new password", "a new password"), http.StatusUnprocessableEntity, "wrong-password")
+	}
+}
+
+// Somebody can find a browser that is signed in. That must not help them to find out the password.
+func TestWrongCurrentPasswordsMakeAnAddressWait(t *testing.T) {
+	const newPassword = "a new password"
+	s := startBehindProxy(t)
+	here, elsewhere := deviceAt(t, s, "192.0.2.1"), deviceAt(t, s, "192.0.2.2")
+	expectDone(t, here.signIn(adminName, adminPassword))
+	expectDone(t, elsewhere.signIn(adminName, adminPassword))
+
+	expectWrongCurrentPasswords(t, here, 5)
+	p := here.changePassword(adminPassword, newPassword, newPassword)
+	expectProblem(t, p, http.StatusTooManyRequests, "wait-for-password")
+	expectWait(t, p, 15*time.Minute, waitForSignIn)
+	expectSignedIn(t, here)
+	// It is the same password, so there are no more attempts at signing in.
+	expectWait(t, deviceAt(t, s, "192.0.2.1").signIn(adminName, adminPassword), 15*time.Minute, waitForSignIn)
+
+	// The User can still drive them out from another address.
+	expectDone(t, elsewhere.changePassword(adminPassword, newPassword, newPassword))
+	expectSignedOut(t, here)
+
+	s.wait(15 * time.Minute)
+	expectDone(t, here.signIn(adminName, newPassword))
+	expectDone(t, here.changePassword(newPassword, adminPassword, adminPassword))
+}
+
+func TestWrongPasswordsCountTogether(t *testing.T) {
+	s := startBehindProxy(t)
+	d := deviceAt(t, s, "192.0.2.1")
+	expectDone(t, d.signIn(adminName, adminPassword))
+	expectWrongSignIns(t, deviceAt(t, s, "192.0.2.1"), strings.ToUpper(adminName), 3)
+	expectWrongCurrentPasswords(t, d, 2)
+	expectWait(t, d.changePassword(adminPassword, "a new password", "a new password"), 15*time.Minute, waitForSignIn)
+}
+
+// Only a change that has worked starts the count again.
+func TestPasswordChangeClearsWrongPasswords(t *testing.T) {
+	s := startBehindProxy(t)
+	d := deviceAt(t, s, "192.0.2.1")
+	expectDone(t, d.signIn(adminName, adminPassword))
+	for range 2 {
+		expectWrongCurrentPasswords(t, d, 4)
+		expectDone(t, d.changePassword(adminPassword, adminPassword, adminPassword))
+	}
+	expectWrongCurrentPasswords(t, d, 4)
+	expectProblem(t, d.changePassword(adminPassword, "a new password", "another password"), http.StatusUnprocessableEntity, "passwords-differ")
+	expectWrongCurrentPasswords(t, d, 1)
+	expectWait(t, d.changePassword(adminPassword, adminPassword, adminPassword), 15*time.Minute, waitForSignIn)
+}
+
 // A right password counts only once the sign-in has worked.
 func TestFailedSignInClearsNoWrongPasswords(t *testing.T) {
 	for name, c := range map[string]struct {
