@@ -145,7 +145,7 @@ func New(cfg Config) (*Server, error) {
 		// time for it would end that too.
 		if r.ContentLength != 0 && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			if _, err := readBody(w, r); err != nil {
-				s.renderMessage(w, r, http.StatusBadRequest, "refused", "bad-form-why")
+				s.renderMessage(w, r, http.StatusBadRequest, "refused", "bad-request-why")
 				return
 			}
 		}

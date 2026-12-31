@@ -223,7 +223,10 @@ func TestPageBodyThatNeverArrives(t *testing.T) {
 				if resp.StatusCode != c.status {
 					t.Errorf("%s: got %s, want %d", name, resp.Status, c.status)
 				}
-				io.Copy(io.Discard, resp.Body)
+				page, _ := io.ReadAll(resp.Body)
+				if c.method == http.MethodGet && !strings.Contains(string(page), "The request could not be read completely") {
+					t.Errorf("%s: got %s", name, page)
+				}
 				if _, err := io.Copy(io.Discard, answer); errors.Is(err, os.ErrDeadlineExceeded) || time.Since(begin) > 10*time.Second {
 					t.Errorf("%s: the connection is still open after %v", name, time.Since(begin))
 				}
