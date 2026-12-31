@@ -166,8 +166,9 @@ Direct Link. DFS does not need it, but people sometimes enter the Download Passw
 ## Protection against guessing
 
 - After 5 wrong passwords for a User within 15 minutes, that IP address has to wait 15
-  minutes for that User, even with the right password. Everybody else can go on. A
-  successful sign-in starts the count again.
+  minutes for that User, even with the right password. Everybody else can go on. The
+  present password under "Change password" counts too, together with those for signing in. A
+  successful sign-in or change of the password starts the count again.
 - After 5 wrong [Download Passwords](#download-password) for a File within 15 minutes, on
   its Download Page and its Direct Link together, that IP address has to wait 15 minutes
   for that File, in the same way. A browser that has already given the right password goes
@@ -180,7 +181,7 @@ Direct Link. DFS does not need it, but people sometimes enter the Download Passw
 Trying again does not make a wait longer. IPv6 addresses count together if their
 first 64 bits are the same. All this is only in memory, so a restart ends all waits.
 If wrong passwords for more than 100 different usernames come from one address, all
-further usernames count as one for that address. A successful sign-in does not start
+further usernames count as one for that address. A success does not start
 this shared count again. The same goes for Download Passwords of more than 100 Files.
 
 With `DFS_LOG_SIGN_IN_IP=true`, the log has a line for each attempt to sign in, which
