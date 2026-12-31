@@ -16,7 +16,7 @@ func (s *Server) TakeDailySnapshot(ctx context.Context) {
 		return
 	}
 	s.snapshotFailedAt = time.Time{}
-	snapshot, err := s.cfg.Store.TakeDailySnapshot(ctx, now)
+	snapshot, err := s.cfg.Store.TakeDailySnapshot(ctx, s.cfg.Now)
 	if err != nil && ctx.Err() == nil {
 		s.snapshotFailedAt = now
 		s.cfg.Log.Error("the daily Snapshot has failed; the next attempt is in an hour", "error", err)
