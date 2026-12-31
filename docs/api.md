@@ -408,7 +408,7 @@ requests of that method):
 | 422 | `bad-password-header` | Single request: `Download-Password` is there twice, or not in UTF-8. |
 | 507 | `upload-disk-full` | Single request: the disk is full. |
 | 507 | `disk-full` | Chunk: the disk is full. What has arrived stays, and you can continue once there is space. |
-| 400 | `chunk-incomplete` | Chunk: less has arrived than announced. |
+| 400 | `chunk-incomplete` | Chunk: less has arrived than announced, or no data for 10 minutes. Ask where to go on. |
 | 404, 410 | `no-upload` | Chunks: this Upload does not exist any more. |
 | 404 | `no-protected-upload` | Chunks: only with fields of `POST` that are for the pages and not described here. |
 | 409 | `discard-finished` | Discarding: the Upload is already a File, which is in `file`. |

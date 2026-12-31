@@ -215,8 +215,8 @@ const (
 // reads some of what is left over before the next request. Whoever reads the body to its end
 // must call endBodyTimeout.
 //
-// Content of a File is large and may take its time, so its handler ends the time, see putChunk
-// and uploadSingle. But if it is refused before that, it has only the time of the others.
+// Content of a File is large and may take its time, so its handler replaces the time by a
+// longest pause, see steadyBody. But if it is refused before that, it has only the time of the others.
 func (s *Server) limitBody(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength == 0 {
 		return // and there must be no deadline: Go already waits for the next request
