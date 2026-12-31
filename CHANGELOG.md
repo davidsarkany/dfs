@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
 - When several Snapshots are taken at the same time, one that has just been taken is no longer removed
   instead of the oldest one.
