@@ -30,7 +30,7 @@ func takeSnapshot(ctx context.Context, getenv func(string) string, stdout, stder
 		return err
 	}
 	defer st.Close()
-	snapshot, err := st.TakeSnapshot(ctx, store.OnDemand, time.Now())
+	snapshot, err := st.TakeSnapshot(ctx, store.OnDemand, time.Now)
 	if err != nil {
 		return err
 	}

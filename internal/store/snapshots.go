@@ -300,7 +300,7 @@ func rotateSnapshots(dataDir string, kind SnapshotKind, now time.Time) error {
 // rotateAll calls rotateSnapshots for every kind: a restore that was interrupted after its
 // decision has not done it. If somebody is taking a Snapshot, it does nothing, and the next start
 // of the server tries again.
-func rotateAll(dataDir string, now time.Time) error {
+func rotateAll(dataDir string) error {
 	snapshots, err := Snapshots(dataDir)
 	if err != nil {
 		return err
@@ -318,20 +318,23 @@ func rotateAll(dataDir string, now time.Time) error {
 		if err != nil || unlock == nil {
 			return errors.Join(failed, err)
 		}
-		failed = errors.Join(failed, rotateSnapshots(dataDir, kind, now))
+		failed = errors.Join(failed, rotateSnapshots(dataDir, kind, time.Now()))
 		unlock()
 	}
 	return failed
 }
 
 // TakeSnapshot takes a Snapshot while everything goes on. If it fails, no older one is removed.
-func (s *Store) TakeSnapshot(ctx context.Context, kind SnapshotKind, now time.Time) (Snapshot, error) {
+//
+// It asks the clock only after lockSnapshots, which can wait for another Snapshot: with a time from
+// before, that one would be from the future, and rotateSnapshots would remove it.
+func (s *Store) TakeSnapshot(ctx context.Context, kind SnapshotKind, clock func() time.Time) (Snapshot, error) {
 	unlock, err := lockSnapshots(ctx, s.dataDir)
 	if err != nil {
 		return Snapshot{}, nameDiskFull(err)
 	}
 	defer unlock()
-	return s.takeSnapshot(ctx, kind, now)
+	return s.takeSnapshot(ctx, kind, clock())
 }
 
 func (s *Store) takeSnapshot(ctx context.Context, kind SnapshotKind, now time.Time) (Snapshot, error) {
@@ -348,9 +351,10 @@ func (s *Store) takeSnapshot(ctx context.Context, kind SnapshotKind, now time.Ti
 }
 
 // TakeDailySnapshot takes a daily Snapshot if the last one is old enough. Otherwise it returns
-// nil. One from the future does not count: its time was wrong.
-func (s *Store) TakeDailySnapshot(ctx context.Context, now time.Time) (*Snapshot, error) {
-	if isDue, err := isDailyDue(s.dataDir, now); err != nil || !isDue {
+// nil. One from the future does not count: its time was wrong. It asks the clock again when
+// TakeSnapshot would.
+func (s *Store) TakeDailySnapshot(ctx context.Context, clock func() time.Time) (*Snapshot, error) {
+	if isDue, err := isDailyDue(s.dataDir, clock()); err != nil || !isDue {
 		return nil, err
 	}
 	unlock, err := lockSnapshots(ctx, s.dataDir)
@@ -358,7 +362,7 @@ func (s *Store) TakeDailySnapshot(ctx context.Context, now time.Time) (*Snapshot
 		return nil, nameDiskFull(err)
 	}
 	defer unlock()
-	taken, err := s.takeSnapshot(ctx, Daily, now)
+	taken, err := s.takeSnapshot(ctx, Daily, clock())
 	if err != nil {
 		return nil, err
 	}

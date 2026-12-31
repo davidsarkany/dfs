@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"github.com/davidsarkany/dfs/internal/server"
+	"github.com/davidsarkany/dfs/internal/store"
 )
 
 // snapshotsOf returns the names of the Snapshots of a kind, the oldest one first.
@@ -453,6 +455,44 @@ func TestSimultaneousSnapshots(t *testing.T) {
 		if contentOf(t, snapshotIn(s.dataDir, name)) != want {
 			t.Errorf("%s is not whole", name)
 		}
+	}
+}
+
+// A Snapshot gets its time only when its turn has come. With the time from before it had to wait for
+// another one, that one would seem to be from the future and be removed first.
+func TestTimeOfSnapshotIsFromItsTurn(t *testing.T) {
+	var isTurn bool // at the last look at the clock
+	var dir string
+	clock := func() time.Time {
+		f, err := os.Open(filepath.Join(dir, "snapshots"))
+		if errors.Is(err, os.ErrNotExist) {
+			isTurn = false
+			return time.Now()
+		}
+		if err != nil {
+			t.Error(err)
+			return time.Now()
+		}
+		defer f.Close() // this unlocks it too
+		err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err != nil && !errors.Is(err, syscall.EWOULDBLOCK) {
+			t.Error(err)
+		}
+		isTurn = err != nil
+		return time.Now()
+	}
+	s := startServiceIn(t, t.TempDir(), "", 0, func(cfg *server.Config) { cfg.Now = clock })
+	dir = s.dataDir
+
+	s.TakeDailySnapshot()
+	if got := snapshotsOf(t, dir, "daily"); len(got) != 1 || !isTurn {
+		t.Errorf("daily: there is %v, time from its turn: %v", got, isTurn)
+	}
+	isTurn = false
+	st := must(store.Open(t.Context(), dir, slog.New(slog.DiscardHandler)))
+	defer st.Close()
+	if _, err := st.TakeSnapshot(t.Context(), store.OnDemand, clock); err != nil || !isTurn {
+		t.Errorf("on demand: %v, time from its turn: %v", err, isTurn)
 	}
 }
 
