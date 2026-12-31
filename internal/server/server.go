@@ -141,6 +141,14 @@ func New(cfg Config) (*Server, error) {
 			endpoints.ServeHTTP(w, r)
 			return
 		}
+		// Nothing needs such a body. But it must be over before a Download begins, because the
+		// time for it would end that too.
+		if r.ContentLength != 0 && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			if _, err := readBody(w, r); err != nil {
+				s.renderMessage(w, r, http.StatusBadRequest, "refused", "bad-request-why")
+				return
+			}
+		}
 		mux.ServeHTTP(w, r)
 	}))
 
@@ -151,8 +159,8 @@ func New(cfg Config) (*Server, error) {
 		h.Set("X-Content-Type-Options", "nosniff")
 		// "no-referrer" would make browsers hide the origin of our own forms too.
 		h.Set("Referrer-Policy", "same-origin")
+		s.limitBody(w, r)
 		if isEndpoint(r) {
-			s.limitBody(w, r)
 			if _, hasKey := keyOf(r); hasKey {
 				r = r.Clone(r.Context())
 				r.Header.Del("Cookie") // so nothing can use or renew a sign-in
@@ -259,10 +267,8 @@ func isForm(r *http.Request) bool {
 }
 
 // readForm answers the request itself if the form cannot be read. If the form is
-// too large, so is something in it: it calls tooLarge to say so.
+// too large, so is something in it: it calls tooLarge to say so. See limitBody for the limits.
 func (s *Server) readForm(w http.ResponseWriter, r *http.Request, tooLarge func()) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormBytes)
-	http.NewResponseController(w).SetReadDeadline(time.Now().Add(s.cfg.FormTimeout))
 	if r.ContentLength != 0 && !isForm(r) {
 		// ParseForm would ignore the body. Go still reads some of it after the answer,
 		// so the deadline stays.

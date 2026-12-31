@@ -492,7 +492,7 @@ func TestNumbersInProblems(t *testing.T) {
 	expect(d.api(http.MethodPost, "uploads", map[string]any{"name": "x", "size": maxFileSize + 1, "modified": 1}), http.StatusRequestEntityTooLarge, "too-large", problem{Maximum: maxFileSize})
 	expect(d.api(http.MethodPost, "uploads", startBody("x", "expiry_days", "0")), http.StatusUnprocessableEntity, "bad-expiry-days", problem{Minimum: 1, Maximum: 36500})
 	other := newDevice(t, s.URL)
-	expectWrongSignIns(t, other, adminName, 5)
+	expectWrongSignIns(t, other, adminName, 4) // the wrong password above counts too
 	s.wait(30 * time.Second)
 	p := other.signIn(adminName, adminPassword)
 	expect(p, http.StatusTooManyRequests, "wait-for-password", problem{Minutes: 15, RetryAfter: 14*60 + 30})

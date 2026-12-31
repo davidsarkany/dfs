@@ -554,8 +554,12 @@ var texts = map[string]struct{ en, hu string }{
 	"refused":        {"Request refused", "Elutasított kérés"},
 	"cross-site-why": {"The request came from another site, so it was not carried out.", "A kérés egy másik webhelyről érkezett, ezért nem hajtottuk végre."},
 	"bad-form-why":   {"The submitted form could not be read.", "A beküldött űrlapot nem sikerült feldolgozni."},
-	"error":          {"Something went wrong", "Hiba történt"},
-	"error-why":      {"Please try again later.", "Kérjük, próbálja újra később."},
+	"bad-request-why": {
+		"The request could not be read completely. Please try again.",
+		"A kérést nem sikerült teljesen beolvasni. Kérjük, próbálja újra.",
+	},
+	"error":     {"Something went wrong", "Hiba történt"},
+	"error-why": {"Please try again later.", "Kérjük, próbálja újra később."},
 	"delete-disk-full": {
 		"The server's disk is full, so the File could not be deleted. Some space has to be freed on the server in another way first.",
 		"A kiszolgáló lemeze megtelt, ezért a fájlt nem sikerült törölni. Előbb más módon kell helyet felszabadítani a kiszolgálón.",
