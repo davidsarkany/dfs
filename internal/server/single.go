@@ -25,11 +25,8 @@ const passwordHeader = "Download-Password"
 // counts twice for the space on the disk, see availableSpace in the store.
 const recordEvery = 16 << 20
 
-// The reasons why a single request does not become a File, besides those of the store.
-var (
-	errIncomplete  = errors.New("the content has not arrived completely")
-	errWrongSHA256 = errors.New("the content does not have the SHA-256 that was announced")
-)
+// errIncomplete is why a single request does not become a File, besides the reasons of the store.
+var errIncomplete = errors.New("the content has not arrived completely")
 
 // uploadSingle turns the body of one request into a File, completely or not at all. The size
 // must be known from the start. The query can have "expiry_days" and "max_downloads". For what
@@ -145,37 +142,34 @@ func (s *Server) singleChoice(r *http.Request) (choice store.UploadChoice, sum [
 // fails, the caller must discard the Upload. A sum that is not nil must be the SHA-256.
 func (s *Server) receiveSingle(r *http.Request, answer *cuttableAnswer, upload store.Upload, sum []byte) (store.File, error) {
 	body := &incoming{body: steadyBody{r.Body, answer, s.cfg.UploadPause}}
-	var next store.Upload
+	// Once everything has arrived, nothing may run out while the File is made.
+	end := atEnd(func() { answer.allowUntil(time.Time{}) })
 	for {
 		part := min(recordEvery, upload.Size-upload.Received)
-		var err error
-		next, err = s.cfg.Store.WriteChunk(r.Context(), upload, io.LimitReader(body, part), nil)
+		chunk := store.Chunk{Content: io.LimitReader(body, part), WholeSHA256: sum}
+		if upload.Received+part == upload.Size {
+			chunk.Content = io.MultiReader(chunk.Content, end)
+		}
+		next, file, err := s.cfg.Store.ReceiveChunk(r.Context(), upload, chunk, s.cfg.NewFileID, s.cfg.Now)
 		if body.err != nil {
 			return store.File{}, errors.Join(errIncomplete, body.err)
 		} else if err != nil {
 			return store.File{}, err
+		} else if file != nil {
+			return *file, nil
 		} else if next.Received != upload.Received+part {
 			return store.File{}, errIncomplete
 		}
-		if next.Received == next.Size {
-			break
-		}
-		next.LastChunkAt = s.cfg.Now()
-		if err := s.cfg.Store.RecordChunk(r.Context(), upload, next); err != nil {
-			return store.File{}, err
-		}
 		upload = next
 	}
-	answer.allowUntil(time.Time{})
-	if sum != nil {
-		if got, err := next.SHA256(); err != nil {
-			return store.File{}, err
-		} else if !slices.Equal(got, sum) {
-			return store.File{}, errWrongSHA256
-		}
-	}
-	// Everything has arrived, so it counts even if the client is gone by now.
-	return s.cfg.Store.FinishUpload(context.WithoutCancel(r.Context()), upload, next, s.cfg.NewFileID, s.cfg.Now)
+}
+
+// atEnd is an empty reader that calls a function when it is its turn in an io.MultiReader.
+type atEnd func()
+
+func (f atEnd) Read([]byte) (int, error) {
+	f()
+	return 0, io.EOF
 }
 
 // steadyBody is a request body that may take any time, but must not pause for longer than
@@ -200,7 +194,7 @@ func (s *Server) failSingle(w http.ResponseWriter, r *http.Request, answer *cutt
 		s.refuse(w, r, http.StatusRequestTimeout, newProblem(r, "upload-paused"))
 	case errors.Is(err, errIncomplete):
 		s.refuse(w, r, http.StatusBadRequest, newProblem(r, "upload-incomplete"))
-	case errors.Is(err, errWrongSHA256):
+	case errors.Is(err, store.ErrCorrupt):
 		s.refuse(w, r, http.StatusUnprocessableEntity, newProblem(r, "wrong-sha256"))
 	case errors.Is(err, store.ErrDiskFull):
 		s.refuseFullDisk(w, r, err, "upload-disk-full")

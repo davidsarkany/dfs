@@ -284,7 +284,7 @@ func (s *Server) putChunk(w http.ResponseWriter, r *http.Request, user store.Use
 	}
 
 	chunk := &incoming{body: limitChunk(w, r, limit)}
-	next, err := s.cfg.Store.WriteChunk(r.Context(), upload, chunk, sum)
+	next, file, err := s.cfg.Store.ReceiveChunk(r.Context(), upload, store.Chunk{Content: chunk, SHA256: sum}, s.cfg.NewFileID, s.cfg.Now)
 	var exceeded *http.MaxBytesError
 	if errors.As(chunk.err, &exceeded) {
 		tooLarge()
@@ -314,29 +314,11 @@ func (s *Server) putChunk(w http.ResponseWriter, r *http.Request, user store.Use
 		return
 	}
 
-	// The chunk has arrived, so it counts even if the browser is gone by now.
-	ctx := context.WithoutCancel(r.Context())
-	if next.Received < next.Size {
-		next.LastChunkAt = s.cfg.Now()
-		if err := s.cfg.Store.RecordChunk(ctx, upload, next); errors.Is(err, store.ErrNotFound) {
-			s.answerChanged(w, r, user)
-			return
-		} else if err != nil {
-			s.failUpload(w, r, upload.Received, err)
-			return
-		}
+	if file == nil {
 		s.answerUpload(w, r, http.StatusOK, s.unfinished(next))
 		return
 	}
-	file, err := s.cfg.Store.FinishUpload(ctx, upload, next, s.cfg.NewFileID, s.cfg.Now)
-	if errors.Is(err, store.ErrNotFound) {
-		s.answerChanged(w, r, user)
-		return
-	} else if err != nil {
-		s.failUpload(w, r, upload.Received, err)
-		return
-	}
-	s.answerFinished(w, r, file)
+	s.answerFinished(w, r, *file)
 }
 
 // deleteUpload discards an Upload, even while a chunk is arriving. If that chunk
