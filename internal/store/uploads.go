@@ -28,8 +28,8 @@ const maxNameLength = 255
 var (
 	// ErrInvalidName means that a name cannot be the name of a file.
 	ErrInvalidName = errors.New("not a filename")
-	// ErrCorrupt means that a chunk is not what its sender has sent.
-	ErrCorrupt = errors.New("the chunk does not match its SHA-256")
+	// ErrCorrupt means that a chunk, or the whole content, is not what its sender has sent.
+	ErrCorrupt = errors.New("the content does not match its SHA-256")
 	// ErrDiskFull means that there was no room on the disk for a change. What has
 	// been recorded before is not affected.
 	ErrDiskFull = errors.New("the disk is full")
@@ -251,7 +251,7 @@ func NewUploadID() string { return rand.Text() }
 // StartSingle starts an Upload whose whole content comes in the request that is running. It
 // is refused like a new one in StartUpload, for the same reasons. Everything else is as with
 // other Uploads, but only the caller knows of it: nobody can see, continue or discard it. The
-// caller must end it with FinishUpload or RemoveSingle.
+// caller must end it with the last chunk or RemoveSingle.
 //
 // The caller chooses the ID, so that it can be known as running before it exists.
 func (s *Store) StartSingle(ctx context.Context, owner User, id, name string, size int64, choice UploadChoice, capacity Capacity, clock func() time.Time) (Upload, error) {
@@ -468,17 +468,64 @@ func scanUpload(row interface{ Scan(...any) error }) (Upload, error) {
 	return u, err
 }
 
-// WriteChunk streams the next chunk of u to disk and returns what u has become.
-// It counts only once RecordChunk or FinishUpload has recorded it; until then,
-// the next WriteChunk overwrites it. The caller makes sure that u is up to date,
-// that chunks of one Upload are not written at the same time, and that they do
-// not exceed its size.
+// Chunk is the next part of the content of an Upload.
+type Chunk struct {
+	Content     io.Reader
+	SHA256      []byte // of this chunk; if it is nil, nothing is compared
+	WholeSHA256 []byte // of the whole content, compared once all of it is there; can be nil too
+}
+
+// ReceiveChunk streams the next chunk of u to disk and records it. It returns what u has
+// become. The chunk that completes the content turns u into a File, which is returned too; for
+// an empty file, that is one empty chunk.
 //
-// If the chunk does not have the SHA-256 sum, the error is ErrCorrupt; without a sum, nothing
-// is compared. If content that was already received is no longer on disk, it is ErrContentMissing: the
-// File would have a hole in it. If u has been deleted together with its User, it is
-// ErrNotFound, and nothing stays on disk.
-func (s *Store) WriteChunk(ctx context.Context, u Upload, chunk io.Reader, sum []byte) (Upload, error) {
+// A chunk counts completely or not at all: if there is an error, u is as before, and the next
+// chunk overwrites this one. The end of the context does not stop this, because a chunk that has
+// arrived counts even if its sender is gone. Only an error of Content does.
+//
+// The caller makes sure that u is up to date, that chunks of one Upload are not received at the
+// same time, and that they do not exceed its size.
+//
+// If the content does not have an SHA-256 that it should have, the error is ErrCorrupt. If
+// content that was already received is no longer on disk, it is ErrContentMissing: the File
+// would have a hole in it. If u is no longer as it was read, somebody else has claimed it, its
+// User has been disabled or deleted, or the API Key with which it was read has been revoked, it
+// is ErrNotFound. If Content cannot be read, it is the error of that.
+//
+// The clock is read after the content has arrived; for the File, when it is the turn of this
+// call to write.
+func (s *Store) ReceiveChunk(ctx context.Context, u Upload, chunk Chunk, newID func() string, clock func() time.Time) (next Upload, finished *File, err error) {
+	ctx = context.WithoutCancel(ctx)
+	next, err = s.writeChunk(ctx, u, chunk.Content, chunk.SHA256)
+	if err != nil {
+		return u, nil, err
+	}
+	if next.Received < next.Size {
+		next.LastChunkAt = clock()
+		if err := s.recordChunk(ctx, u, next); err != nil {
+			return u, nil, err
+		}
+		return next, nil, nil
+	}
+	whole, err := next.hash()
+	if err != nil {
+		return u, nil, err
+	}
+	sum := whole.Sum(nil)
+	if chunk.WholeSHA256 != nil && !bytes.Equal(sum, chunk.WholeSHA256) {
+		return u, nil, ErrCorrupt
+	}
+	f, err := s.finishUpload(ctx, u, sum, newID, clock)
+	if err != nil {
+		return u, nil, err
+	}
+	return next, &f, nil
+}
+
+// writeChunk streams the next chunk of u to disk and returns what u has become.
+// It counts only once recordChunk or finishUpload has recorded it. See ReceiveChunk for the
+// errors. If u has been deleted together with its User, nothing stays on disk.
+func (s *Store) writeChunk(ctx context.Context, u Upload, chunk io.Reader, sum []byte) (Upload, error) {
 	whole, err := u.hash()
 	if err != nil {
 		return u, err
@@ -495,7 +542,7 @@ func (s *Store) WriteChunk(ctx context.Context, u Upload, chunk io.Reader, sum [
 	defer f.Close() // does nothing if there is none
 	// From here on, RemoveContent finds the file. But if the Upload was deleted before that,
 	// nobody else would ever remove it.
-	if err := s.expectUpload(context.WithoutCancel(ctx), u); err != nil {
+	if err := s.expectUpload(ctx, u); err != nil {
 		if u.Received == 0 {
 			os.Remove(s.contentPath(u.ID)) // there is nothing in it that counts
 		}
@@ -549,15 +596,6 @@ func (s *Store) expectUpload(ctx context.Context, u Upload) error {
 	return err
 }
 
-// SHA256 returns that of the received content.
-func (u Upload) SHA256() ([]byte, error) {
-	h, err := u.hash()
-	if err != nil {
-		return nil, err
-	}
-	return h.Sum(nil), nil
-}
-
 // hash returns the SHA-256 computation over the received content.
 func (u Upload) hash() (hash.Hash, error) {
 	h := sha256.New()
@@ -567,27 +605,21 @@ func (u Upload) hash() (hash.Hash, error) {
 	return h, nil
 }
 
-// RecordChunk records that u has become next, whose content is safely on disk. If
-// u is no longer as it was read, somebody else has claimed it, its User has been disabled, or
-// the API Key with which it was read has been revoked, the error is ErrNotFound.
-func (s *Store) RecordChunk(ctx context.Context, u, next Upload) error {
+// recordChunk records that u has become next, whose content is safely on disk.
+func (s *Store) recordChunk(ctx context.Context, u, next Upload) error {
 	return nameDiskFull(expectRow(ErrNotFound)(s.db.ExecContext(ctx,
 		"UPDATE uploads SET received = ?, hash_state = ?, last_chunk_at = ? "+unchangedUpload,
 		next.Received, next.hashState, next.LastChunkAt.Unix(), u.ID, u.Received, u.Claim, u.keyID)))
 }
 
-// FinishUpload records that u has become next, whose whole content is safely on
-// disk, and turns it into a File. This one transaction decides whether there is a
-// File and working links. It fails like RecordChunk. The clock is read when it is the turn
-// of this call to write, and so are the User Limits that shorten the expiry.
-func (s *Store) FinishUpload(ctx context.Context, u, next Upload, newID func() string, clock func() time.Time) (File, error) {
-	whole, err := next.hash()
-	if err != nil {
-		return File{}, err
-	}
-	f := File{UploadID: u.ID, OwnerID: u.OwnerID, Name: u.Name, Size: u.Size, SHA256: whole.Sum(nil),
+// finishUpload turns u, whose whole content is safely on disk and has the SHA-256 sum, into a
+// File. This one transaction decides whether there is a File and working links. The clock is
+// read when it is the turn of this call to write, and so are the User Limits that shorten the
+// expiry.
+func (s *Store) finishUpload(ctx context.Context, u Upload, sum []byte, newID func() string, clock func() time.Time) (File, error) {
+	f := File{UploadID: u.ID, OwnerID: u.OwnerID, Name: u.Name, Size: u.Size, SHA256: sum,
 		MaxDownloads: u.Limits.MaxDownloads, PasswordHash: u.PasswordHash}
-	err = s.inTx(ctx, func(tx *sql.Tx) error {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		allowed, err := limitsInForce(ctx, tx, u.OwnerID)
 		if err != nil {
 			return err
