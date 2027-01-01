@@ -96,7 +96,7 @@ func TestNewestRequestWins(t *testing.T) {
 			t.Fatalf("the second request did not cut the first and wait for it: %+v", r)
 		}
 		go request("third")
-		if r := next(); r == nil || r.name != "second" || r.err == nil {
+		if r := next(); r == nil || r.name != "second" || r.err != ErrSuperseded {
 			t.Fatalf("the second request did not give up: %+v", r)
 		}
 		if r := next(); r != nil {
@@ -181,16 +181,17 @@ func TestCutAll(t *testing.T) {
 		all := New()
 		var cut []string
 		ends := map[string]func(){}
-		for _, key := range []string{"1/a", "1/b", "11/a"} {
+		for _, key := range []string{"1/a", "1/b", "1/ended", "11/a"} {
 			end, err := all.TakeOver(t.Context(), key, func() { cut = append(cut, key) })
 			if err != nil {
 				t.Fatal(err)
 			}
 			ends[key] = end
 		}
-		ends["1/b"]() // so there is nothing to cut any more
+		ends["1/ended"]() // so there is nothing to cut any more
 		all.CutAll("1/")
-		if !slices.Equal(cut, []string{"1/a"}) {
+		slices.Sort(cut) // they are cut in any order
+		if !slices.Equal(cut, []string{"1/a", "1/b"}) {
 			t.Errorf("cut: %q", cut)
 		}
 
