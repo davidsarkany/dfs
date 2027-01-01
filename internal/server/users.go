@@ -159,7 +159,7 @@ func (s *Server) changeUser(w http.ResponseWriter, r *http.Request, admin store.
 		err = s.cfg.Store.SetDisabled(ctx, admin, user.ID, *given.IsDisabled)
 		if err == nil && *given.IsDisabled {
 			// A chunk that begins only now finds out by itself, see claimedUpload.
-			s.uploads.cutAll(turnKeys(user.ID))
+			s.uploads.CutAll(turnKeys(user.ID))
 		}
 	}
 	if err != nil {
@@ -217,7 +217,7 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request, admin store.
 	for _, id := range files {
 		s.downloads.cutAll(id)
 	}
-	s.uploads.cutAll(turnKeys(user.ID))
+	s.uploads.CutAll(turnKeys(user.ID))
 	if err := s.cfg.Store.RemoveContent(ctx); err != nil {
 		// It is gone for everyone. The next call tries again.
 		s.cfg.Log.Error("cannot remove the content of a deleted User", "error", err)

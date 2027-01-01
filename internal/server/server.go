@@ -14,6 +14,7 @@ import (
 
 	"github.com/davidsarkany/dfs/internal/store"
 	"github.com/davidsarkany/dfs/internal/throttle"
+	"github.com/davidsarkany/dfs/internal/turns"
 )
 
 // maxFormBytes fits the largest request body without content of a File. That starts an Upload, or
@@ -67,7 +68,7 @@ type Server struct {
 	cfg        Config
 	handler    http.Handler
 	cookieName string
-	uploads    *uploadTurns // by User and Upload
+	uploads    *turns.Turns // by User and Upload
 	downloads  *transfers   // by the ID of the File
 
 	// The running requests with content that use an API Key, by its ID.
@@ -89,7 +90,7 @@ type Server struct {
 }
 
 func New(cfg Config) (*Server, error) {
-	s := &Server{cfg: cfg, cookieName: "dfs", uploads: newUploadTurns(), downloads: newTransfers(), keyRequests: newTransfers(),
+	s := &Server{cfg: cfg, cookieName: "dfs", uploads: turns.New(), downloads: newTransfers(), keyRequests: newTransfers(),
 		wrongPasswords: throttle.New(maxWrongPasswords, wrongPasswordWait, cfg.Now),
 		missingLinks:   throttle.New(cfg.LinkMaxMisses, cfg.LinkWait, cfg.Now),
 		signInPlaces:   make(chan struct{}, cfg.MaxSignIns),
