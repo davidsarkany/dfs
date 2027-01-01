@@ -111,13 +111,14 @@ func TestRemovableFrom(t *testing.T) {
 		file File
 		want time.Time // zero if it is not an Expired File
 	}{
-		"not expired":                    {0, File{ExpiresAt: noon.Add(1), LastDownloadAt: expiredAt}, time.Time{}},
-		"without any Download":           {ttl, File{ExpiresAt: expiredAt}, expiredAt.Add(ttl)},
-		"at once":                        {0, File{ExpiresAt: expiredAt}, expiredAt},
-		"a window that ends before":      {ttl, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(ttl)},
-		"a window that ends after":       {time.Hour, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(DownloadWindow)},
-		"a window that ends with it":     {DownloadWindow, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(DownloadWindow)},
-		"a window since the last of two": {0, File{MaxDownloads: 2, Downloads: 2, LastDownloadAt: noon, expiredAt: noon}, noon.Add(DownloadWindow)},
+		"not expired":                     {0, File{ExpiresAt: noon.Add(1), LastDownloadAt: expiredAt}, time.Time{}},
+		"without any Download":            {ttl, File{ExpiresAt: expiredAt}, expiredAt.Add(ttl)},
+		"at once":                         {0, File{ExpiresAt: expiredAt}, expiredAt},
+		"a window that ends before":       {ttl, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(ttl)},
+		"a window that ends after":        {time.Hour, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(DownloadWindow)},
+		"a window that ends with it":      {DownloadWindow, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt}, expiredAt.Add(DownloadWindow)},
+		"a window from before the expiry": {0, File{ExpiresAt: expiredAt, LastDownloadAt: expiredAt.Add(-6 * time.Hour)}, expiredAt.Add(18 * time.Hour)},
+		"a window since the last of two":  {0, File{MaxDownloads: 2, Downloads: 2, LastDownloadAt: noon, expiredAt: noon}, noon.Add(DownloadWindow)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, isExpired := c.file.RemovableFrom(c.ttl, noon)
@@ -231,7 +232,7 @@ func TestExpiredSinceAfterAChange(t *testing.T) {
 		"limits that are not reached": {File{Downloads: 3}, ChosenLimits{ExpiryDays: 1, MaxDownloads: 4}, time.Time{}},
 		"a maximum already reached":   {File{Downloads: 3}, ChosenLimits{MaxDownloads: 3}, noon},
 		"revived after the date":      {File{ExpiresAt: earlier}, ChosenLimits{ExpiryDays: 1}, time.Time{}},
-		"revived by a higher maximum": {File{MaxDownloads: 3, Downloads: 3, expiredAt: earlier}, ChosenLimits{MaxDownloads: 4}, time.Time{}},
+		"revived by a higher maximum": {File{MaxDownloads: 3, Downloads: 3, expiredAt: earlier}, ChosenLimits{ExpiryDays: 1, MaxDownloads: 4}, time.Time{}},
 		"expired in another way":      {File{ExpiresAt: earlier, Downloads: 3}, ChosenLimits{MaxDownloads: 3}, earlier},
 		"still at the maximum":        {File{MaxDownloads: 3, Downloads: 3, expiredAt: earlier}, ChosenLimits{ExpiryDays: 5, MaxDownloads: 2}, earlier},
 	} {

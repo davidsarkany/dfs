@@ -94,6 +94,29 @@ func TestLongestExpiry(t *testing.T) {
 	}
 }
 
+func TestAllowance(t *testing.T) {
+	s := testStore(t)
+	admin := s.addTestUser(t, "admin", true, UserLimits{MaxStorage: 1, MaxFileSize: 2, MaxExpiryDays: 3})
+	eve := s.addTestUser(t, "eve", false, UserLimits{MaxStorage: 4, MaxFileSize: 5, MaxExpiryDays: 6})
+	expect := func(user User, want UserLimits) {
+		t.Helper()
+		if got, err := s.Allowance(t.Context(), user); err != nil || got != (Allowance{UserLimits: want}) {
+			t.Errorf("%s: got %+v, %v, want %+v", user.Username, got, err, want)
+		}
+	}
+	expect(admin, UserLimits{}) // they do not apply to Admins
+	expect(eve, UserLimits{MaxStorage: 4, MaxFileSize: 5, MaxExpiryDays: 6})
+	for _, limits := range []UserLimits{{MaxStorage: 7, MaxFileSize: 8, MaxExpiryDays: 9}, {}} {
+		if err := s.SetUserLimits(t.Context(), admin, eve.ID, limits); err != nil {
+			t.Fatal(err)
+		}
+		expect(eve, limits)
+	}
+	if got, err := s.Allowance(t.Context(), User{ID: 99}); err != ErrNotAllowed {
+		t.Errorf("a deleted User: got %+v, %v", got, err)
+	}
+}
+
 func TestCheckStorage(t *testing.T) {
 	s := testStore(t)
 	eve := s.addTestUser(t, "eve", false, UserLimits{})
@@ -101,9 +124,13 @@ func TestCheckStorage(t *testing.T) {
 	s.addTestFile(t, eve, File{ID: "x", Size: 30, UploadedAt: noon})
 	s.addTestFile(t, other, File{ID: "y", Size: 1000, UploadedAt: noon})
 	// An Upload counts with its full size from the start.
-	capacity := Capacity{MaxFileSize: 1000}
-	if _, err := s.StartSingle(t.Context(), eve, NewUploadID(), "z", 20, UploadChoice{}, capacity, func() time.Time { return noon }); err != nil {
-		t.Fatal(err)
+	for _, u := range []struct {
+		owner User
+		size  int64
+	}{{eve, 20}, {other, 500}} {
+		if _, err := s.StartSingle(t.Context(), u.owner, NewUploadID(), "z", u.size, UploadChoice{}, Capacity{MaxFileSize: 1000}, func() time.Time { return noon }); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got := must(s.Allowance(t.Context(), eve)); got != (Allowance{Used: 50, Reserved: 20}) {
 		t.Fatalf("used: %+v", got)
