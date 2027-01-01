@@ -12,6 +12,7 @@ import (
 
 	"github.com/davidsarkany/dfs/internal/password"
 	"github.com/davidsarkany/dfs/internal/store"
+	"github.com/davidsarkany/dfs/internal/turns"
 )
 
 // maxAttemptLength is in bytes. The browser uses 32.
@@ -253,8 +254,8 @@ func (s *Server) putChunk(w http.ResponseWriter, r *http.Request, user store.Use
 	// If a connection breaks, the server may notice much later than the browser.
 	// So the newest request wins, and there is never more than one writing.
 	defer s.cutWithKey(user, answer.cut)()
-	end, err := s.uploads.takeOver(r.Context(), turnKey(user.ID, id), answer.cut)
-	if errors.Is(err, errSuperseded) {
+	end, err := s.uploads.TakeOver(r.Context(), turnKey(user.ID, id), answer.cut)
+	if errors.Is(err, turns.ErrSuperseded) {
 		// Otherwise the answer could wait for the rest of the chunk.
 		answer.cut()
 		s.refuseUpload(w, r, http.StatusConflict, 0, newProblem(r, "superseded"))
@@ -344,7 +345,7 @@ func (s *Server) deleteUpload(w http.ResponseWriter, r *http.Request, user store
 	id := r.PathValue("id")
 	// Even if the browser is gone, a discard must not stop halfway.
 	ctx := context.WithoutCancel(r.Context())
-	defer s.uploads.takeAndPrevail(turnKey(user.ID, id))()
+	defer s.uploads.TakeAndPrevail(turnKey(user.ID, id))()
 
 	// Only now is it certain what the last chunk has done.
 	upload, err := s.cfg.Store.DiscardUploadOf(ctx, user, id)
@@ -376,7 +377,7 @@ func (s *Server) deleteUpload(w http.ResponseWriter, r *http.Request, user store
 	s.answerUpload(w, r, http.StatusOK, uploadState{ID: id, Discarded: true})
 }
 
-// turnKey identifies an Upload in uploadTurns.
+// turnKey identifies an Upload in Server.uploads.
 func turnKey(ownerID int64, uploadID string) string {
 	return turnKeys(ownerID) + uploadID
 }
@@ -558,7 +559,7 @@ func (s *Server) RemoveAbandonedUploads(ctx context.Context) {
 		if upload.IsSingle {
 			key = singleTurnKey(upload.OwnerID, upload.ID)
 		}
-		end, ok := s.uploads.takeIfIdle(key)
+		end, ok := s.uploads.TakeIfIdle(key)
 		if !ok {
 			continue // a chunk or a single request is arriving
 		}

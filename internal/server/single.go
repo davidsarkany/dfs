@@ -76,7 +76,7 @@ func (s *Server) uploadSingle(w http.ResponseWriter, r *http.Request, user store
 	w = answer
 	defer s.cutWithKey(user, answer.cut)()
 	id := store.NewUploadID()
-	end, err := s.uploads.takeOver(r.Context(), singleTurnKey(user.ID, id), answer.cut)
+	end, err := s.uploads.TakeOver(r.Context(), singleTurnKey(user.ID, id), answer.cut)
 	if err != nil {
 		return // the client is gone
 	}
