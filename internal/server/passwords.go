@@ -75,8 +75,8 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, file stor
 	mustWait := func(wait time.Duration) {
 		s.refusePassword(w, r, file, prefix, http.StatusTooManyRequests, wait, "wait-for-password")
 	}
-	target := newFailureKey(clientAddress(r, s.cfg.TrustedProxies), file.UploadID)
-	if wait := s.wrongDownloadPasswords.wait(target); wait > 0 {
+	target := s.failureKey(r, file.UploadID)
+	if wait := s.wrongDownloadPasswords.Wait(target); wait > 0 {
 		mustWait(wait)
 		return false
 	}
@@ -95,9 +95,9 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, file stor
 		return false
 	}
 	// Others may have failed since the check above.
-	check := s.wrongDownloadPasswords.wait
+	check := s.wrongDownloadPasswords.Wait
 	if !ok {
-		check = s.wrongDownloadPasswords.failed
+		check = s.wrongDownloadPasswords.Failed
 	}
 	if wait := check(target); wait > 0 {
 		mustWait(wait)
@@ -107,7 +107,7 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, file stor
 		s.refusePassword(w, r, file, prefix, http.StatusUnauthorized, 0, "wrong-download-password")
 		return false
 	}
-	s.wrongDownloadPasswords.succeeded(target)
+	s.wrongDownloadPasswords.Succeeded(target)
 	return true
 }
 

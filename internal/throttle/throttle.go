@@ -1,4 +1,5 @@
-package server
+// Package throttle makes those wait who fail too often, for example with wrong passwords.
+package throttle
 
 import (
 	"container/list"
@@ -8,7 +9,7 @@ import (
 	"time"
 )
 
-// What a failures may remember. The first two keep it at a few MB, even if somebody
+// What a Failures may remember. The first two keep it at a few MB, even if somebody
 // uses very many addresses.
 const (
 	maxFailureKeys  = 10_000
@@ -19,53 +20,55 @@ const (
 	maxTargetsPerAddress = 100
 )
 
-// failures makes an address wait for a target after too many failures there: limit
+// Failures makes an address wait for a target after too many failures there: limit
 // of them within period make it wait for period.
 //
-// It is only in memory. If it has to remember too much, it forgets the oldest.
-type failures struct {
+// It is only in memory. If it has to remember too much, it forgets the oldest. It is safe for
+// concurrent use.
+type Failures struct {
 	limit  int
 	period time.Duration
 	now    func() time.Duration // since the start, which takes less memory than a time.Time; read once per operation
 
 	mu      sync.Mutex
-	entries map[failureKey]*list.Element // of byAge
-	byAge   *list.List                   // of *failureEntry, the oldest last failure first
-	targets map[netip.Prefix]int         // how many entries an address has
-	times   int                          // how many times all entries have
+	entries map[Key]*list.Element // of byAge
+	byAge   *list.List            // of *failureEntry, the oldest last failure first
+	targets map[netip.Prefix]int  // how many entries an address has
+	times   int                   // how many times all entries have
 }
 
-// failureKey says who has failed at what.
-type failureKey struct {
+// Key says who has failed at what.
+type Key struct {
 	address netip.Prefix
 	target  [sha256.Size]byte // zero if there is only one, or for those beyond maxTargetsPerAddress
 }
 
 type failureEntry struct {
-	key   failureKey
+	key   Key
 	times []time.Duration // of the failures that count
 	last  time.Duration   // the last failure
 	waits bool            // until period after last
 }
 
-func newFailures(limit int, period time.Duration, now func() time.Time) *failures {
+// New returns a Failures that remembers nothing yet.
+func New(limit int, period time.Duration, now func() time.Time) *Failures {
 	start := now()
-	return &failures{limit: limit, period: period, now: func() time.Duration { return now().Sub(start) },
-		entries: map[failureKey]*list.Element{}, byAge: list.New(), targets: map[netip.Prefix]int{}}
+	return &Failures{limit: limit, period: period, now: func() time.Duration { return now().Sub(start) },
+		entries: map[Key]*list.Element{}, byAge: list.New(), targets: map[netip.Prefix]int{}}
 }
 
-// newFailureKey counts IPv6 addresses by network. An empty target stands for the
-// only one.
-func newFailureKey(address netip.Addr, target string) failureKey {
-	key := failureKey{address: addressGroup(address)}
+// NewKey returns the Key of an address at a target. The address is a prefix, because somebody
+// can have many. An empty target stands for the only one.
+func NewKey(address netip.Prefix, target string) Key {
+	key := Key{address: address}
 	if target != "" {
 		key.target = sha256.Sum256([]byte(target)) // whoever fails chooses its length
 	}
 	return key
 }
 
-// wait returns how long key still has to wait, or 0.
-func (f *failures) wait(key failureKey) time.Duration {
+// Wait returns how long key still has to wait, or 0.
+func (f *Failures) Wait(key Key) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
@@ -74,10 +77,10 @@ func (f *failures) wait(key failureKey) time.Duration {
 	return f.waitOf(entry, now)
 }
 
-// failed counts a failure of key, unless it has to wait already: then it returns for
+// Failed counts a failure of key, unless it has to wait already: then it returns for
 // how long, and the failure must not be revealed. So attempts that have started at the
 // same time cannot get around the limit.
-func (f *failures) failed(key failureKey) time.Duration {
+func (f *Failures) Failed(key Key) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
@@ -111,26 +114,26 @@ func (f *failures) failed(key failureKey) time.Duration {
 	return 0
 }
 
-// succeeded forgets the failures of key, unless it has to wait: a success that was
+// Succeeded forgets the failures of key, unless it has to wait: a success that was
 // allowed before does not end a wait that has begun meanwhile. It does not forget
 // failures that key shares with others either.
-func (f *failures) succeeded(key failureKey) {
+func (f *Failures) Succeeded(key Key) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
 	f.forgetOld(now)
 	key, entry := f.find(key)
-	if entry != nil && f.waitOf(entry, now) == 0 && key.target != (failureKey{}).target {
+	if entry != nil && f.waitOf(entry, now) == 0 && key.target != (Key{}).target {
 		f.forget(f.entries[key])
 	}
 }
 
 // find returns the entry of key, or nil, and the key under which it is.
-func (f *failures) find(key failureKey) (failureKey, *failureEntry) {
+func (f *Failures) find(key Key) (Key, *failureEntry) {
 	if element := f.entries[key]; element != nil {
 		return key, element.Value.(*failureEntry)
 	}
-	shared := failureKey{address: key.address}
+	shared := Key{address: key.address}
 	if element := f.entries[shared]; element != nil {
 		return shared, element.Value.(*failureEntry)
 	}
@@ -140,7 +143,7 @@ func (f *failures) find(key failureKey) (failureKey, *failureEntry) {
 	return key, nil
 }
 
-func (f *failures) waitOf(entry *failureEntry, now time.Duration) time.Duration {
+func (f *Failures) waitOf(entry *failureEntry, now time.Duration) time.Duration {
 	if entry == nil || !entry.waits {
 		return 0
 	}
@@ -148,7 +151,7 @@ func (f *failures) waitOf(entry *failureEntry, now time.Duration) time.Duration 
 }
 
 // forgetOld forgets the entries that no longer matter. Those are always the oldest.
-func (f *failures) forgetOld(now time.Duration) {
+func (f *Failures) forgetOld(now time.Duration) {
 	for front := f.byAge.Front(); front != nil; front = f.byAge.Front() {
 		if now-front.Value.(*failureEntry).last < f.period {
 			return
@@ -157,7 +160,7 @@ func (f *failures) forgetOld(now time.Duration) {
 	}
 }
 
-func (f *failures) forget(element *list.Element) {
+func (f *Failures) forget(element *list.Element) {
 	entry := f.byAge.Remove(element).(*failureEntry)
 	delete(f.entries, entry.key)
 	f.times -= len(entry.times)

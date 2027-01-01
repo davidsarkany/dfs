@@ -1,4 +1,4 @@
-package server
+package throttle
 
 import (
 	"encoding/binary"
@@ -9,38 +9,36 @@ import (
 	"time"
 )
 
-const day = 24 * time.Hour
-
-func testFailures(limit int) (f *failures, clock *time.Time) {
+func testFailures(limit int) (f *Failures, clock *time.Time) {
 	clock = new(time.Time)
 	*clock = time.Unix(1_800_000_000, 0)
-	return newFailures(limit, 10*time.Minute, func() time.Time { return *clock }), clock
+	return New(limit, 10*time.Minute, func() time.Time { return *clock }), clock
 }
 
-func fail(t *testing.T, f *failures, key failureKey, times int) {
+func fail(t *testing.T, f *Failures, key Key, times int) {
 	t.Helper()
 	for i := range times {
-		if wait := f.failed(key); wait != 0 {
+		if wait := f.Failed(key); wait != 0 {
 			t.Fatalf("failure %d has to wait %v", i+1, wait)
 		}
 	}
 }
 
-func expectWaits(t *testing.T, f *failures, key failureKey, want time.Duration) {
+func expectWaits(t *testing.T, f *Failures, key Key, want time.Duration) {
 	t.Helper()
-	if got := f.wait(key); got != want {
+	if got := f.Wait(key); got != want {
 		t.Fatalf("the wait is %v, want %v", got, want)
 	}
 }
 
-func testAddress(n int) netip.Addr {
-	return netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, uint32(n))))
+func testAddress(n int) netip.Prefix {
+	return netip.PrefixFrom(netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, uint32(n)))), 32)
 }
 
 // The period slides: what counts is whether the failures are close to each other.
 func TestFailuresWithinThePeriod(t *testing.T) {
 	f, clock := testFailures(3)
-	key := newFailureKey(testAddress(1), "")
+	key := NewKey(testAddress(1), "")
 	fail(t, f, key, 1)
 	*clock = clock.Add(9 * time.Minute)
 	fail(t, f, key, 1)
@@ -52,10 +50,10 @@ func TestFailuresWithinThePeriod(t *testing.T) {
 	expectWaits(t, f, key, 10*time.Minute)
 
 	*clock = clock.Add(10*time.Minute - time.Second)
-	if got := f.failed(key); got != time.Second {
+	if got := f.Failed(key); got != time.Second {
 		t.Errorf("a further failure waits %v", got)
 	}
-	f.succeeded(key) // must not end the wait
+	f.Succeeded(key) // must not end the wait
 	expectWaits(t, f, key, time.Second)
 	*clock = clock.Add(time.Second)
 	fail(t, f, key, 2) // starts from zero
@@ -66,15 +64,15 @@ func TestFailuresWithinThePeriod(t *testing.T) {
 // failure must not start it again.
 func TestWaitThatEndsDuringAFailure(t *testing.T) {
 	now, step := time.Unix(1_800_000_000, 0), time.Duration(0)
-	f := newFailures(3, 10*time.Minute, func() time.Time {
+	f := New(3, 10*time.Minute, func() time.Time {
 		now = now.Add(step)
 		return now.Add(-step)
 	})
-	key := newFailureKey(testAddress(1), "")
+	key := NewKey(testAddress(1), "")
 	fail(t, f, key, 3)
 
 	now, step = now.Add(10*time.Minute-time.Second), time.Second
-	if wait := f.failed(key); wait != time.Second {
+	if wait := f.Failed(key); wait != time.Second {
 		t.Errorf("one second before the end, a failure waits %v", wait)
 	}
 	step = 0
@@ -89,23 +87,23 @@ func TestWaitThatEndsDuringAFailure(t *testing.T) {
 func TestManyTargetsFromOneAddress(t *testing.T) {
 	f, _ := testFailures(2)
 	address := testAddress(1)
-	fail(t, f, newFailureKey(address, "david"), 2)
+	fail(t, f, NewKey(address, "david"), 2)
 	for i := range 3 * maxFailureKeys {
-		f.failed(newFailureKey(address, fmt.Sprint(i)))
+		f.Failed(NewKey(address, fmt.Sprint(i)))
 	}
-	expectWaits(t, f, newFailureKey(address, "david"), 10*time.Minute)
-	expectWaits(t, f, newFailureKey(address, "new"), 10*time.Minute)
-	expectWaits(t, f, newFailureKey(testAddress(2), "new"), 0)
+	expectWaits(t, f, NewKey(address, "david"), 10*time.Minute)
+	expectWaits(t, f, NewKey(address, "new"), 10*time.Minute)
+	expectWaits(t, f, NewKey(testAddress(2), "new"), 0)
 	if n := len(f.entries); n > maxTargetsPerAddress+1 {
 		t.Errorf("%d entries", n)
 	}
 }
 
 // failAtMany makes an address fail once at each of these targets.
-func failAtMany(t *testing.T, f *failures, address netip.Addr, from, to int) {
+func failAtMany(t *testing.T, f *Failures, address netip.Prefix, from, to int) {
 	t.Helper()
 	for i := range to - from {
-		fail(t, f, newFailureKey(address, fmt.Sprint(from+i)), 1)
+		fail(t, f, NewKey(address, fmt.Sprint(from+i)), 1)
 	}
 }
 
@@ -113,7 +111,7 @@ func failAtMany(t *testing.T, f *failures, address netip.Addr, from, to int) {
 // targets again by then.
 func TestSharedWaitOutlastsOtherFailures(t *testing.T) {
 	address := testAddress(1)
-	a, b, c := newFailureKey(address, "a"), newFailureKey(address, "b"), newFailureKey(address, "c")
+	a, b, c := NewKey(address, "a"), NewKey(address, "b"), NewKey(address, "c")
 
 	t.Run("others expire", func(t *testing.T) {
 		f, clock := testFailures(2)
@@ -128,10 +126,10 @@ func TestSharedWaitOutlastsOtherFailures(t *testing.T) {
 		expectWaits(t, f, c, 8*time.Minute)
 		*clock = clock.Add(4 * time.Minute) // the second half expires
 		expectWaits(t, f, c, 4*time.Minute)
-		if wait := f.failed(c); wait != 4*time.Minute {
+		if wait := f.Failed(c); wait != 4*time.Minute {
 			t.Errorf("a failure waits %v", wait)
 		}
-		f.succeeded(c)
+		f.Succeeded(c)
 		expectWaits(t, f, c, 4*time.Minute)
 
 		*clock = clock.Add(4 * time.Minute) // from now on, each target counts for itself again
@@ -146,7 +144,7 @@ func TestSharedWaitOutlastsOtherFailures(t *testing.T) {
 		fail(t, f, b, 1)
 		*clock = clock.Add(time.Minute)
 		for i := range 10 {
-			f.succeeded(newFailureKey(address, fmt.Sprint(i)))
+			f.Succeeded(NewKey(address, fmt.Sprint(i)))
 			expectWaits(t, f, c, 9*time.Minute)
 		}
 		*clock = clock.Add(9 * time.Minute)
@@ -159,13 +157,13 @@ func TestSuccessDoesNotClearSharedFailures(t *testing.T) {
 	f, _ := testFailures(3)
 	address := testAddress(1)
 	for i := range maxTargetsPerAddress {
-		fail(t, f, newFailureKey(address, fmt.Sprint(i)), 1)
+		fail(t, f, NewKey(address, fmt.Sprint(i)), 1)
 	}
-	fail(t, f, newFailureKey(address, "a"), 1)
-	fail(t, f, newFailureKey(address, "b"), 1)
-	f.succeeded(newFailureKey(address, "own"))
-	fail(t, f, newFailureKey(address, "c"), 1)
-	expectWaits(t, f, newFailureKey(address, "d"), 10*time.Minute)
+	fail(t, f, NewKey(address, "a"), 1)
+	fail(t, f, NewKey(address, "b"), 1)
+	f.Succeeded(NewKey(address, "own"))
+	fail(t, f, NewKey(address, "c"), 1)
+	expectWaits(t, f, NewKey(address, "d"), 10*time.Minute)
 }
 
 func TestFailuresUseLittleMemory(t *testing.T) {
@@ -183,19 +181,19 @@ func TestFailuresUseLittleMemory(t *testing.T) {
 			f, clock := testFailures(100)
 			before := heap()
 			for i := range c.addresses {
-				fail(t, f, newFailureKey(testAddress(i), ""), c.each)
+				fail(t, f, NewKey(testAddress(i), ""), c.each)
 			}
 			used := heap() - before
 			t.Logf("%d entries, %d times, %d KB", len(f.entries), f.times, used>>10)
 			if len(f.entries) > maxFailureKeys || f.times > maxFailureTimes || used > 10<<20 {
 				t.Error("too much")
 			}
-			newest := newFailureKey(testAddress(c.addresses-1), "")
+			newest := NewKey(testAddress(c.addresses-1), "")
 			fail(t, f, newest, 100-c.each) // it is still there
 			expectWaits(t, f, newest, 10*time.Minute)
 
-			*clock = clock.Add(day)
-			f.wait(failureKey{})
+			*clock = clock.Add(24 * time.Hour)
+			f.Wait(Key{})
 			if len(f.entries)+f.byAge.Len()+len(f.targets)+f.times != 0 {
 				t.Errorf("it still remembers %d entries, %d addresses and %d times", len(f.entries), len(f.targets), f.times)
 			}

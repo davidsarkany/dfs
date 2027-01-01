@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/davidsarkany/dfs/internal/throttle"
 )
 
 // clientAddress returns the IP address that a request comes from. If that is a
@@ -127,4 +129,10 @@ func addressGroup(address netip.Addr) netip.Prefix {
 	}
 	group, _ := address.Prefix(bits) // fails only for the zero Addr
 	return group
+}
+
+// failureKey is under what the failures of a request at a target count. An empty target stands
+// for the only one.
+func (s *Server) failureKey(r *http.Request, target string) throttle.Key {
+	return throttle.NewKey(addressGroup(clientAddress(r, s.cfg.TrustedProxies)), target)
 }
