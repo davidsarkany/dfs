@@ -8,6 +8,7 @@ import (
 
 	"github.com/davidsarkany/dfs/internal/password"
 	"github.com/davidsarkany/dfs/internal/store"
+	"github.com/davidsarkany/dfs/internal/throttle"
 )
 
 // session says who is signed in, and what the pages need to know besides.
@@ -75,7 +76,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	// Unknown Users count too, so that the answer does not reveal who exists.
 	target := s.passwordTarget(r, given.Username)
-	if wait := s.wrongPasswords.wait(target); wait > 0 {
+	if wait := s.wrongPasswords.Wait(target); wait > 0 {
 		mustWait(wait)
 		return
 	}
@@ -103,9 +104,9 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Others may have failed since the check above.
-	check := s.wrongPasswords.wait
+	check := s.wrongPasswords.Wait
 	if !ok {
-		check = s.wrongPasswords.failed
+		check = s.wrongPasswords.Failed
 	}
 	if wait := check(target); wait > 0 {
 		mustWait(wait)
@@ -116,7 +117,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		token, err = s.cfg.Store.SignIn(r.Context(), user, s.cfg.Now())
 		if errors.Is(err, store.ErrDisabled) {
 			// Whoever knows the password may know that. For everybody else, nothing differs.
-			s.wrongPasswords.succeeded(target)
+			s.wrongPasswords.Succeeded(target)
 			s.logSignIn(r, "disabled", "user", user.Username)
 			refuse(http.StatusForbidden, newProblem(r, "user-disabled"))
 			return
@@ -131,7 +132,7 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 		wrong()
 		return
 	}
-	s.wrongPasswords.succeeded(target)
+	s.wrongPasswords.Succeeded(target)
 	s.logSignIn(r, "successful", "user", user.Username)
 	if old, err := r.Cookie(s.cookieName); err == nil {
 		if err := s.cfg.Store.SignOut(r.Context(), old.Value); err != nil {
@@ -143,8 +144,8 @@ func (s *Server) signIn(w http.ResponseWriter, r *http.Request) {
 }
 
 // passwordTarget is under what wrong passwords of a User count, whatever they are entered for.
-func (s *Server) passwordTarget(r *http.Request, username string) failureKey {
-	return newFailureKey(clientAddress(r, s.cfg.TrustedProxies), "user "+strings.ToLower(username))
+func (s *Server) passwordTarget(r *http.Request, username string) throttle.Key {
+	return s.failureKey(r, "user "+strings.ToLower(username))
 }
 
 // logSignIn logs the result of an attempt to sign in, if that is allowed. Tools like
@@ -204,7 +205,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user sto
 		s.refuse(w, r, http.StatusTooManyRequests, waitProblem(w, r, wait, "wait-for-password"))
 	}
 	target := s.passwordTarget(r, user.Username)
-	if wait := s.wrongPasswords.wait(target); wait > 0 {
+	if wait := s.wrongPasswords.Wait(target); wait > 0 {
 		mustWait(wait)
 		return
 	}
@@ -214,9 +215,9 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user sto
 		return
 	}
 	// Others may have failed since the check above.
-	check := s.wrongPasswords.wait
+	check := s.wrongPasswords.Wait
 	if !ok {
-		check = s.wrongPasswords.failed
+		check = s.wrongPasswords.Failed
 	}
 	if wait := check(target); wait > 0 {
 		mustWait(wait)
@@ -255,7 +256,7 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request, user sto
 		return
 	}
 
-	s.wrongPasswords.succeeded(target)
+	s.wrongPasswords.Succeeded(target)
 	// This device has a new token too, in case the old one was stolen.
 	s.setCookie(w, token)
 	writeAnswer(w, r, http.StatusNoContent, nil)

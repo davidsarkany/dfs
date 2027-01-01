@@ -386,11 +386,11 @@ func (s *Server) openLink(w http.ResponseWriter, r *http.Request, prefix string)
 // mustWaitForLinks reports whether the address of r has to wait before it can open
 // links. If so, it has answered the request. Otherwise, a missing link counts.
 func (s *Server) mustWaitForLinks(w http.ResponseWriter, r *http.Request, prefix string, isMissing bool) bool {
-	check := s.missingLinks.wait
+	check := s.missingLinks.Wait
 	if isMissing {
-		check = s.missingLinks.failed
+		check = s.missingLinks.Failed
 	}
-	wait := check(newFailureKey(clientAddress(r, s.cfg.TrustedProxies), ""))
+	wait := check(s.failureKey(r, ""))
 	if wait == 0 {
 		return false
 	}

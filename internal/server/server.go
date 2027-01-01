@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/davidsarkany/dfs/internal/store"
+	"github.com/davidsarkany/dfs/internal/throttle"
 )
 
 // maxFormBytes fits the largest request body without content of a File. That starts an Upload, or
@@ -74,12 +75,12 @@ type Server struct {
 
 	fingerprintKey []byte
 
-	wrongPasswords *failures // by address and User
-	missingLinks   *failures // by address
+	wrongPasswords *throttle.Failures // by address and User
+	missingLinks   *throttle.Failures // by address
 	signInPlaces   chan struct{}
 
 	// The same for Download Passwords, so that Recipients keep nobody from signing in.
-	wrongDownloadPasswords *failures // by address and File
+	wrongDownloadPasswords *throttle.Failures // by address and File
 	downloadPasswordPlaces chan struct{}
 
 	untrustedProxy untrustedProxy
@@ -89,11 +90,11 @@ type Server struct {
 
 func New(cfg Config) (*Server, error) {
 	s := &Server{cfg: cfg, cookieName: "dfs", uploads: newUploadTurns(), downloads: newTransfers(), keyRequests: newTransfers(),
-		wrongPasswords: newFailures(maxWrongPasswords, wrongPasswordWait, cfg.Now),
-		missingLinks:   newFailures(cfg.LinkMaxMisses, cfg.LinkWait, cfg.Now),
+		wrongPasswords: throttle.New(maxWrongPasswords, wrongPasswordWait, cfg.Now),
+		missingLinks:   throttle.New(cfg.LinkMaxMisses, cfg.LinkWait, cfg.Now),
 		signInPlaces:   make(chan struct{}, cfg.MaxSignIns),
 
-		wrongDownloadPasswords: newFailures(maxWrongPasswords, wrongPasswordWait, cfg.Now),
+		wrongDownloadPasswords: throttle.New(maxWrongPasswords, wrongPasswordWait, cfg.Now),
 		downloadPasswordPlaces: make(chan struct{}, maxPasswordChecks)}
 	var err error
 	if s.fingerprintKey, err = cfg.Store.FingerprintKey(); err != nil {
