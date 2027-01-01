@@ -44,6 +44,17 @@ func (s *Store) expectUnchanged(t *testing.T, eve User, u Upload) {
 	}
 }
 
+// expectContent checks what is on disk. The SHA-256 is no proof of that, because it is computed
+// while the content arrives.
+func (s *Store) expectContent(t *testing.T, want string) {
+	t.Helper()
+	content := must(s.OpenContent(must(s.File(t.Context(), testFileID()))))
+	defer content.Close()
+	if got := string(must(io.ReadAll(content))); got != want {
+		t.Errorf("the content is %q, want %q", got, want)
+	}
+}
+
 func TestReceiveChunk(t *testing.T) {
 	s := testStore(t)
 	eve, u := s.startTestUpload(t, 7)
@@ -68,11 +79,7 @@ func TestReceiveChunk(t *testing.T) {
 	if _, err := s.Upload(t.Context(), eve, u.ID); err != ErrNotFound {
 		t.Errorf("the Upload is still there: %v", err)
 	}
-	content := must(s.OpenContent(must(s.File(t.Context(), "file"))))
-	defer content.Close()
-	if got := string(must(io.ReadAll(content))); got != "content" {
-		t.Errorf("the content is %q", got)
-	}
+	s.expectContent(t, "content")
 }
 
 func TestReceiveEmptyFile(t *testing.T) {
@@ -110,8 +117,9 @@ func TestChunkThatFails(t *testing.T) {
 			}
 			s.expectUnchanged(t, eve, u)
 			if _, file, err = s.ReceiveChunk(t.Context(), u, Chunk{Content: strings.NewReader("tent"), WholeSHA256: sumOf("content")}, testFileID, atNoon); err != nil || file == nil {
-				t.Errorf("the next chunk: %v, %v", file, err)
+				t.Fatalf("the next chunk: %v, %v", file, err)
 			}
+			s.expectContent(t, "content")
 		})
 	}
 }

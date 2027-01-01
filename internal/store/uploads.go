@@ -480,8 +480,8 @@ type Chunk struct {
 // an empty file, that is one empty chunk.
 //
 // A chunk counts completely or not at all: if there is an error, u is as before, and the next
-// chunk overwrites this one. The context only matters until the content has arrived. From then
-// on, the chunk counts even if its sender is gone.
+// chunk overwrites this one. The end of the context does not stop this, because a chunk that has
+// arrived counts even if its sender is gone. Only an error of Content does.
 //
 // The caller makes sure that u is up to date, that chunks of one Upload are not received at the
 // same time, and that they do not exceed its size.
@@ -495,11 +495,11 @@ type Chunk struct {
 // The clock is read after the content has arrived; for the File, when it is the turn of this
 // call to write.
 func (s *Store) ReceiveChunk(ctx context.Context, u Upload, chunk Chunk, newID func() string, clock func() time.Time) (next Upload, finished *File, err error) {
+	ctx = context.WithoutCancel(ctx)
 	next, err = s.writeChunk(ctx, u, chunk.Content, chunk.SHA256)
 	if err != nil {
 		return u, nil, err
 	}
-	ctx = context.WithoutCancel(ctx)
 	if next.Received < next.Size {
 		next.LastChunkAt = clock()
 		if err := s.recordChunk(ctx, u, next); err != nil {
@@ -542,7 +542,7 @@ func (s *Store) writeChunk(ctx context.Context, u Upload, chunk io.Reader, sum [
 	defer f.Close() // does nothing if there is none
 	// From here on, RemoveContent finds the file. But if the Upload was deleted before that,
 	// nobody else would ever remove it.
-	if err := s.expectUpload(context.WithoutCancel(ctx), u); err != nil {
+	if err := s.expectUpload(ctx, u); err != nil {
 		if u.Received == 0 {
 			os.Remove(s.contentPath(u.ID)) // there is nothing in it that counts
 		}
