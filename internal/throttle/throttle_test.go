@@ -35,6 +35,15 @@ func testAddress(n int) netip.Prefix {
 	return netip.PrefixFrom(netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, uint32(n)))), 32)
 }
 
+func TestAddressesOfOnePrefixCountTogether(t *testing.T) {
+	f, _ := testFailures(2)
+	key := func(prefix string) Key { return NewKey(netip.MustParsePrefix(prefix), "") }
+	fail(t, f, key("2001:db8::1/64"), 1)
+	fail(t, f, key("2001:db8::2/64"), 1)
+	expectWaits(t, f, key("2001:db8::/64"), 10*time.Minute)
+	expectWaits(t, f, key("2001:db8:0:1::1/64"), 0)
+}
+
 // The period slides: what counts is whether the failures are close to each other.
 func TestFailuresWithinThePeriod(t *testing.T) {
 	f, clock := testFailures(3)

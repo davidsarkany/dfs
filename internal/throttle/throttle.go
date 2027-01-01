@@ -58,9 +58,9 @@ func New(limit int, period time.Duration, now func() time.Time) *Failures {
 }
 
 // NewKey returns the Key of an address at a target. The address is a prefix, because somebody
-// can have many. An empty target stands for the only one.
+// can have many: all of them count as one. An empty target stands for the only one.
 func NewKey(address netip.Prefix, target string) Key {
-	key := Key{address: address}
+	key := Key{address: address.Masked()}
 	if target != "" {
 		key.target = sha256.Sum256([]byte(target)) // whoever fails chooses its length
 	}
